@@ -190,6 +190,34 @@ footer { border-top: 1px solid var(--line); padding: 20px 32px; text-align: cent
   .reveal-active .reveal { opacity: 1 !important; transform: none !important; transition: none !important }
 }
 
+
+/* Center control icons on the same axis as the native select. */
+.control-icon, .chevron { top: 50%; transform: translateY(-50%); line-height: 0 }
+.control-icon svg, .chevron svg { display: block; flex: none }
+.theme-icons { display: flex; align-items: center; justify-content: center }
+:root[data-mode="light"] .theme-icons [data-icon="light"],
+:root[data-mode="dark"] .theme-icons [data-icon="dark"],
+:root[data-mode="auto"] .theme-icons [data-icon="auto"] {
+  display: flex; align-items: center; justify-content: center;
+}
+.select-control { align-items: center }
+.select-control select { display: block; line-height: 1.2 }
+
+/* Blocks grow gently into place and shrink as they leave the viewport. */
+.reveal-active .reveal {
+  opacity: .35;
+  transform: translateY(28px) scale(.95);
+  transform-origin: center top;
+  transition: opacity .55s ease, transform .65s cubic-bezier(.2,.75,.2,1);
+}
+.reveal-active .reveal.is-above { transform: translateY(-22px) scale(.95) }
+.reveal-active .reveal.is-visible,
+.reveal-active .reveal:focus-within { opacity: 1; transform: translateY(0) scale(1) }
+.reveal-active .project.is-visible:hover { transform: translateY(-3px) scale(1) }
+@media (prefers-reduced-motion: reduce), print {
+  .reveal-active .reveal, .reveal-active .reveal.is-above,
+  .reveal-active .reveal.is-visible { opacity: 1 !important; transform: none !important; transition: none !important }
+}
 </style>
 </head><body>
 <a class="skip" href="#main">Skip to content</a>
@@ -238,8 +266,11 @@ footer { border-top: 1px solid var(--line); padding: 20px 32px; text-align: cent
   if ('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const blocks = document.querySelectorAll('.job, .project, .details section, .about');
     const observer = new IntersectionObserver((entries) => {
-      entries.forEach(entry => entry.target.classList.toggle('is-visible', entry.isIntersecting));
-    }, { threshold: 0, rootMargin: '0px 0px -16px 0px' });
+      entries.forEach(entry => {
+        entry.target.classList.toggle('is-visible', entry.isIntersecting);
+        entry.target.classList.toggle('is-above', !entry.isIntersecting && entry.boundingClientRect.bottom < 0);
+      });
+    }, { threshold: 0.06, rootMargin: '-8px 0px -16px 0px' });
     blocks.forEach(block => {
       block.classList.add('reveal');
       if (block.getBoundingClientRect().top < window.innerHeight) block.classList.add('is-visible');
