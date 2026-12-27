@@ -291,7 +291,7 @@ function parseExperience(section: Section): CvExperience[] {
   const companies: CvExperience[] = [];
   let current: CvExperience | undefined;
   let activeRole: CvExperienceRole | undefined;
-  let looseAchievements: string[] = [];
+  const looseAchievements = new Map<string, string[]>();
   const addLooseDescription = (text: string) => {
     if (!current) {
       return;
@@ -317,7 +317,7 @@ function parseExperience(section: Section): CvExperience[] {
       };
       companies.push(current);
       activeRole = undefined;
-      looseAchievements = [];
+      looseAchievements.set(id, []);
       continue;
     }
     if (node.kind === 'heading' && node.level === 4 && current) {
@@ -360,7 +360,7 @@ function parseExperience(section: Section): CvExperience[] {
       if (activeRole) {
         activeRole.achievements.push(...node.items);
       } else {
-        looseAchievements.push(...node.items);
+        looseAchievements.get(current.id)?.push(...node.items);
       }
     }
   }
@@ -372,12 +372,12 @@ function parseExperience(section: Section): CvExperience[] {
         start: company.start,
         end: company.end,
         description: company.description,
-        achievements: looseAchievements,
+        achievements: looseAchievements.get(company.id) ?? [],
       });
       company.description = '';
-    } else if (looseAchievements.length) {
+    } else if (looseAchievements.get(company.id)?.length) {
       const lastRole = company.roles.at(-1);
-      lastRole?.achievements.push(...looseAchievements);
+      lastRole?.achievements.push(...(looseAchievements.get(company.id) ?? []));
     }
     const [onlyRole] = company.roles;
     if (company.roles.length === 1 && company.title && onlyRole && !onlyRole.title) {
@@ -956,6 +956,66 @@ export function publishCvBatchImport(
     throw new Error(preview.errors.join(' '));
   }
   return saveProjections(preview.projections, sources, actorEmail);
+}
+
+// Repair achievements produced by the former Markdown importer. Preserve all
+// other published fields and keep the previous document in revision history.
+export function repairImportedCvAchievements(): void {
+  const current = ensureSeeded().content;
+  const rows = getDb().prepare('SELECT locale, source_markdown FROM cv_sources').all() as Array<{
+    locale: Locale;
+    source_markdown: string;
+  }>;
+  if (!locales.every((locale) => rows.some((row) => row.locale === locale))) {
+    return;
+  }
+  const projections = {
+    en: project(current, 'en'),
+    ru: project(current, 'ru'),
+    es: project(current, 'es'),
+  };
+  let changed = false;
+  for (const locale of locales) {
+    const source = rows.find((row) => row.locale === locale)?.source_markdown;
+    if (!source) {
+      continue;
+    }
+    let parsed: CvLocaleProjection;
+    try {
+      parsed = parseLocaleMarkdown(locale, source);
+    } catch {
+      continue;
+    }
+    const repeated = parsed.experience.at(-1)?.roles.at(-1)?.achievements;
+    if (repeated?.length !== 1) {
+      continue;
+    }
+    for (const company of projections[locale].experience) {
+      const original = parsed.experience.find(
+        (item) => item.id === company.id && item.company === company.company,
+      );
+      if (!original || original.roles.length !== company.roles.length) {
+        continue;
+      }
+      for (const role of company.roles) {
+        const expected = original.roles.find(
+          (item) => item.id === role.id && item.title === role.title,
+        );
+        if (
+          expected &&
+          role.achievements.length === 1 &&
+          role.achievements[0] === repeated[0] &&
+          JSON.stringify(role.achievements) !== JSON.stringify(expected.achievements)
+        ) {
+          role.achievements = [...expected.achievements];
+          changed = true;
+        }
+      }
+    }
+  }
+  if (changed) {
+    saveProjections(projections, {}, 'cv-importer-repair');
+  }
 }
 
 export function replacePublishedCvLocale(
