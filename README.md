@@ -1,5 +1,7 @@
 # Viktor Zhokhov — vikbite.eu
 
+Detailed project documentation in Russian: [Nuxt project guide](docs/NUXT_PROJECT_GUIDE_RU.md). Covers SSR, Pinia, SQLite, content publishing, authentication, PDF, caching and deployment.
+
 Nuxt 4 application for the multilingual portfolio and private content admin. The app uses Vue 3, Pinia, Nitro on Node.js 24, and SQLite. Published CV content, portfolio pages, recommendations, assets and admin sessions are read from or stored in SQLite.
 
 ## CV sources
@@ -31,4 +33,4 @@ docker build -f Dockerfile -t vikbite-nuxt .
 
 The `Deploy vikbite.eu (Nuxt SSR)` workflow is manual (`workflow_dispatch`). It builds `Dockerfile`, publishes an immutable `sha-<commit>` image to GHCR and calls the existing server wrapper with `web sha-<commit>`. A production switch requires the server-side allowlist/deploy target to be configured for the Nuxt Compose service and health check first. That server-side prerequisite is not managed by this repository workflow. A normal push does not deploy the site.
 
-The workflow uses the `VIKBITE_SSH_PRIVATE_KEY` repository secret and pinned host keys in `deploy/known_hosts`. It does not expose a general shell or run local SSH deployment scripts.
+The workflow uses secrets and variables from the GitHub `production` Environment, including `VIKBITE_SSH_PRIVATE_KEY`, and pinned host keys in `deploy/known_hosts`. The repository includes the restricted server wrapper and deployment script in `deploy/`; these are installed on the VPS separately from the container build.
