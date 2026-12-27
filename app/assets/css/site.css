@@ -216,7 +216,7 @@ nav a:hover,
   letter-spacing: 0.035em;
 }
 
-.status {
+.eyebrow .status {
   flex: 0 0 8px;
   width: 8px;
   height: 8px;

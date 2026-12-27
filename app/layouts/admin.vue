@@ -141,6 +141,9 @@ async function logout() {
 
 .admin-shell button,
 .admin-shell .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 40px;
   padding: 0 14px;
   border: 1px solid #52676b;
