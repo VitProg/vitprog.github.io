@@ -10,6 +10,7 @@
 !package.json
 !pnpm-lock.yaml
 !nuxt.config.ts
+!tsconfig.json
 !cv/
 !cv/V4_EN.md
 !cv/V4_RU.md
