@@ -1,5 +1,9 @@
 import { deleteRecommendation } from '../../../lib/recommendations';
-import { authorizeRecommendationRequest, errorResponse, jsonResponse } from '../../../lib/recommendation-api';
+import {
+  authorizeRecommendationRequest,
+  errorResponse,
+  jsonResponse,
+} from '../../../lib/recommendation-api';
 import { webRequest } from '../../../lib/runtime';
 import { invalidatePublishedCache } from '../../../lib/published-cache';
 
@@ -10,5 +14,7 @@ export default defineEventHandler((event) => {
     deleteRecommendation(getRouterParam(event, 'id') ?? '', authorized.email);
     invalidatePublishedCache('published:recommendations');
     return jsonResponse({ ok: true });
-  } catch (error) { return errorResponse(error); }
+  } catch (error) {
+    return errorResponse(error);
+  }
 });

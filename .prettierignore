@@ -1,0 +1,17 @@
+node_modules/
+.nuxt/
+.output/
+data/
+cv/
+astro-site/
+nuxt-site/
+web/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.pdf
+*.png
+*.jpg
+*.jpeg
+*.ico
+*.webp

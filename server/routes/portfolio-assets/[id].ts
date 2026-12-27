@@ -4,7 +4,8 @@ import { webRequest } from '../../lib/runtime';
 
 export default defineEventHandler((event) => {
   const id = getRouterParam(event, 'id') ?? '';
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) throw createError({ statusCode: 404 });
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))
+    throw createError({ statusCode: 404 });
   const request = webRequest(event);
   const preview = getQuery(event).preview === '1';
   if (preview && !getAdminIdentity(request)) throw createError({ statusCode: 404 });

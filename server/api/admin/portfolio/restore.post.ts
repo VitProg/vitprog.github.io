@@ -13,12 +13,17 @@ export default defineEventHandler(async (event) => {
     const form = await request.formData();
     const pageId = form.get('pageId');
     const revisionId = form.get('revisionId');
-    if (typeof pageId !== 'string' || typeof revisionId !== 'string') throw createError({ statusCode: 400, statusMessage: 'Revision selection is invalid.' });
+    if (typeof pageId !== 'string' || typeof revisionId !== 'string')
+      throw createError({ statusCode: 400, statusMessage: 'Revision selection is invalid.' });
     const page = restorePortfolioRevision(pageId, revisionId, identity.email);
     invalidatePublishedCache('published:portfolio:');
     return sendRedirect(event, `/admin/portfolio/${page.id}?restored=1`, 303);
   } catch (error) {
     if (error && typeof error === 'object' && 'statusCode' in error) throw error;
-    throw createError({ statusCode: 400, statusMessage: error instanceof Error ? error.message : 'Could not restore the page revision.' });
+    throw createError({
+      statusCode: 400,
+      statusMessage:
+        error instanceof Error ? error.message : 'Could not restore the page revision.',
+    });
   }
 });

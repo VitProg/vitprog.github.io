@@ -205,7 +205,7 @@ Website: https://paternavecinos.eu/
 
 Building an app that forecasts how much can be spent today while accounting for upcoming obligations. I design and develop the product independently with AI agents. The React 19 frontend uses MobX for state management. Financial calculations live in a testable TypeScript domain using bigint, and SQLite and PowerSync support offline use and synchronization. In development, preparing for a Google Play release.
 
-Technologies: TypeScript, React 19, PowerSync, SQLite, NestJS, MongoDB, Playwright.
+Technologies: TypeScript, React 19, MobX, PowerSync, SQLite, NestJS, MongoDB, Playwright.
 
 Product website (coming soon): https://rit.money/
 

@@ -1,9 +1,14 @@
 <script setup lang="ts">
+import type { AdminCvResponse, CvActionResponse } from '~/types/api'
+import { apiErrorMessage } from '~/utils/api-errors'
+
 definePageMeta({ layout: 'admin', middleware: 'admin-auth' })
 useSeoMeta({ title: 'CV editor · Vikbite', robots: 'noindex, nofollow' })
 const locales = ['en', 'ru', 'es'] as const
 const requestFetch = useRequestFetch()
-const { data, refresh } = await useAsyncData('admin-cv', () => requestFetch<any>('/api/admin/cv'))
+const { data, refresh } = await useAsyncData('admin-cv', () =>
+  requestFetch<AdminCvResponse>('/api/admin/cv'),
+)
 const status = ref('')
 const busy = ref(false)
 const previewIds = reactive<Record<string, string>>({})
@@ -22,10 +27,10 @@ async function upload(event: Event, locale: string, action: 'preview' | 'publish
   if (action === 'publish') payload.set('previewId', previewIds[locale] ?? '')
   busy.value = true; status.value = action === 'preview' ? 'Preparing preview…' : 'Publishing…'
   try {
-    const result = await $fetch<any>(`/api/admin/cv/${action}`, { method: 'POST', body: payload })
-    if (action === 'preview') { previewIds[locale] = result.previewId; previewUrls[locale] = (result.previews ?? []).map((preview: any) => preview.url); status.value = `${result.changedBlockCount ?? 0} changed blocks. Preview is ready.` }
+    const result = await $fetch<CvActionResponse>(`/api/admin/cv/${action}`, { method: 'POST', body: payload })
+    if (action === 'preview') { previewIds[locale] = result.previewId ?? ''; previewUrls[locale] = (result.previews ?? []).map((preview) => preview.url); status.value = `${result.changedBlockCount ?? 0} changed blocks. Preview is ready.` }
     else { status.value = result.cacheWarning ?? `Published revision ${result.revision}.`; await refresh() }
-  } catch (error: any) { status.value = (error?.data?.errors ?? [error?.data?.message ?? 'Operation failed.']).join(' ') }
+  } catch (error: unknown) { status.value = apiErrorMessage(error, 'Operation failed.') }
   finally { busy.value = false }
 }
 function publishLocale(locale: string) {
@@ -35,8 +40,8 @@ function publishLocale(locale: string) {
   void (async () => {
     busy.value = true; status.value = 'Publishing…'
     const payload = new FormData(); payload.set('locale', locale); payload.set('file', file); payload.set('previewId', previewIds[locale]!)
-    try { const result = await $fetch<any>('/api/admin/cv/publish', { method: 'POST', body: payload }); status.value = result.cacheWarning ?? `Published revision ${result.revision}.`; await refresh() }
-    catch (error: any) { status.value = (error?.data?.errors ?? [error?.data?.message ?? 'Could not publish CV.']).join(' ') }
+    try { const result = await $fetch<CvActionResponse>('/api/admin/cv/publish', { method: 'POST', body: payload }); status.value = result.cacheWarning ?? `Published revision ${result.revision}.`; await refresh() }
+    catch (error: unknown) { status.value = apiErrorMessage(error, 'Could not publish CV.') }
     finally { busy.value = false }
   })()
 }
@@ -45,8 +50,8 @@ function invalidateBatch() { batchPreviewId.value = ''; batchPreviewUrls.value =
 async function restore(revisionId: string) {
   if (!window.confirm('Restore this CV revision? The current published CV will be saved as a new revision.')) return
   busy.value = true; status.value = 'Restoring revision…'
-  try { const result = await $fetch<any>('/api/admin/cv/restore', { method: 'POST', body: new URLSearchParams({ revisionId }) }); status.value = `Restored as revision ${result.revision}.`; await refresh() }
-  catch (error: any) { status.value = error?.data?.message ?? 'Could not restore this revision.' }
+  try { const result = await $fetch<CvActionResponse>('/api/admin/cv/restore', { method: 'POST', body: new URLSearchParams({ revisionId }) }); status.value = `Restored as revision ${result.revision}.`; await refresh() }
+  catch (error: unknown) { status.value = apiErrorMessage(error, 'Could not restore this revision.') }
   finally { busy.value = false }
 }
 async function batch(action: 'preview' | 'publish', event?: Event) {
@@ -59,10 +64,10 @@ async function batch(action: 'preview' | 'publish', event?: Event) {
   if (action === 'publish') payload.set('previewId', batchPreviewId.value)
   busy.value = true; status.value = action === 'preview' ? 'Preparing all language previews…' : 'Publishing all languages…'
   try {
-    const result = await $fetch<any>(`/api/admin/cv/${action}`, { method: 'POST', body: payload })
-    if (action === 'preview') { batchPreviewId.value = result.previewId; batchPreviewUrls.value = (result.previews ?? []).map((preview: any) => preview.url); status.value = `${result.changedBlockCount ?? 0} changed blocks across the language set.` }
+    const result = await $fetch<CvActionResponse>(`/api/admin/cv/${action}`, { method: 'POST', body: payload })
+    if (action === 'preview') { batchPreviewId.value = result.previewId ?? ''; batchPreviewUrls.value = (result.previews ?? []).map((preview) => preview.url); status.value = `${result.changedBlockCount ?? 0} changed blocks across the language set.` }
     else { status.value = `Published revision ${result.revision}.`; await refresh() }
-  } catch (error: any) { status.value = (error?.data?.errors ?? [error?.data?.message ?? 'Operation failed.']).join(' ') }
+  } catch (error: unknown) { status.value = apiErrorMessage(error, 'Operation failed.') }
   finally { busy.value = false }
 }
 </script>
@@ -78,4 +83,8 @@ async function batch(action: 'preview' | 'publish', event?: Event) {
     <section class="admin-card"><h2>Recent revisions</h2><p v-if="!data?.revisions?.length" class="muted">No published revisions yet.</p><ul class="revision-list"><li v-for="revision in data?.revisions ?? []" :key="revision.id"><div><strong>{{ revision.createdAt }}</strong><div class="muted">{{ revision.actorEmail ?? 'System' }}</div></div><button :disabled="busy" @click="restore(revision.id)">Restore revision</button></li></ul></section>
   </main>
 </template>
-<style scoped>.locale-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.locale-card{min-width:0;padding:18px;border:1px solid #33444a;border-radius:12px;background:#172228}.locale-card h3{margin:0}.locale-card input[type=file]{display:block;width:100%;margin-bottom:10px}.locale-card button{margin:7px 8px 0 0}.revision-list{padding:0;list-style:none}.revision-list li{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0;border-top:1px solid #33444a}@media(max-width:760px){.locale-grid{grid-template-columns:1fr}}@media(max-width:520px){.revision-list li{align-items:flex-start;flex-direction:column}}</style>
+<style scoped>.locale-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.locale-card{min-width:0;padding:18px;border:1px solid #33444a;border-radius:12px;background:#172228}.locale-card h3{margin:0}.locale-card input[type="file"]{display:block;width:100%;margin-bottom:10px}.locale-card button{margin:7px 8px 0 0}.revision-list{padding:0;list-style:none}.revision-list li{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0;border-top:1px solid #33444a}
+
+@media(width <=760px){.locale-grid{grid-template-columns:1fr}}
+
+@media(width <=520px){.revision-list li{align-items:flex-start;flex-direction:column}}</style>

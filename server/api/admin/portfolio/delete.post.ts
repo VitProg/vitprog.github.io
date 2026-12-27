@@ -12,8 +12,10 @@ export default defineEventHandler(async (event) => {
   try {
     const form = await request.formData();
     const id = form.get('id');
-    if (typeof id !== 'string') throw createError({ statusCode: 400, statusMessage: 'Missing page ID.' });
-    if (!getPortfolioPageById(id)) throw createError({ statusCode: 404, statusMessage: 'Page not found.' });
+    if (typeof id !== 'string')
+      throw createError({ statusCode: 400, statusMessage: 'Missing page ID.' });
+    if (!getPortfolioPageById(id))
+      throw createError({ statusCode: 404, statusMessage: 'Page not found.' });
     deletePortfolioPage(id, identity.email);
     invalidatePublishedCache('published:portfolio:');
     return sendRedirect(event, '/admin/portfolio?deleted=1', 303);

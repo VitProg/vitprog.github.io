@@ -1,5 +1,11 @@
 import { createRecommendation } from '../../../lib/recommendations';
-import { authorizeRecommendationRequest, errorResponse, jsonResponse, readJsonObject, recommendationInputFrom } from '../../../lib/recommendation-api';
+import {
+  authorizeRecommendationRequest,
+  errorResponse,
+  jsonResponse,
+  readJsonObject,
+  recommendationInputFrom,
+} from '../../../lib/recommendation-api';
 import { webRequest } from '../../../lib/runtime';
 import { invalidatePublishedCache } from '../../../lib/published-cache';
 
@@ -12,5 +18,7 @@ export default defineEventHandler(async (event) => {
     const recommendation = createRecommendation(recommendationInputFrom(body), authorized.email);
     invalidatePublishedCache('published:recommendations');
     return jsonResponse({ recommendation }, 201);
-  } catch (error) { return errorResponse(error); }
+  } catch (error) {
+    return errorResponse(error);
+  }
 });

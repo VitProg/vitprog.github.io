@@ -7,16 +7,21 @@ export function jsonResponse(body: unknown, status = 200): Response {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 }
 
-export function authorizeRecommendationRequest(request: Request, mutation = false): AdminIdentity | Response {
+export function authorizeRecommendationRequest(
+  request: Request,
+  mutation = false,
+): AdminIdentity | Response {
   const identity = getAdminIdentity(request);
   if (!identity) return jsonResponse({ error: 'Sign in required.' }, 401);
-  if (mutation && !isTrustedOrigin(request)) return jsonResponse({ error: 'Request origin was rejected.' }, 403);
+  if (mutation && !isTrustedOrigin(request))
+    return jsonResponse({ error: 'Request origin was rejected.' }, 403);
   return identity;
 }
 
 export async function readJsonObject(request: Request): Promise<Record<string, unknown>> {
   const headerLength = Number(request.headers.get('content-length') ?? 0);
-  if (headerLength > MAX_JSON_BYTES) throw new RecommendationValidationError('Request is too large.');
+  if (headerLength > MAX_JSON_BYTES)
+    throw new RecommendationValidationError('Request is too large.');
   if (!request.body) throw new RecommendationValidationError('Request body is required.');
 
   const reader = request.body.getReader();
@@ -53,10 +58,16 @@ export async function readJsonObject(request: Request): Promise<Record<string, u
 }
 
 export function recommendationInputFrom(value: Record<string, unknown>) {
-  if (typeof value.authorName !== 'string' || typeof value.text !== 'string' ||
-      typeof value.locale !== 'string' || typeof value.linkedinUrl !== 'string' ||
-      (value.authorRole !== undefined && value.authorRole !== null && typeof value.authorRole !== 'string') ||
-      (value.date !== undefined && value.date !== null && typeof value.date !== 'string')) {
+  if (
+    typeof value.authorName !== 'string' ||
+    typeof value.text !== 'string' ||
+    typeof value.locale !== 'string' ||
+    typeof value.linkedinUrl !== 'string' ||
+    (value.authorRole !== undefined &&
+      value.authorRole !== null &&
+      typeof value.authorRole !== 'string') ||
+    (value.date !== undefined && value.date !== null && typeof value.date !== 'string')
+  ) {
     throw new RecommendationValidationError('Recommendation fields have invalid types.');
   }
   return {
@@ -70,6 +81,7 @@ export function recommendationInputFrom(value: Record<string, unknown>) {
 }
 
 export function errorResponse(error: unknown): Response {
-  if (error instanceof RecommendationValidationError) return jsonResponse({ error: error.message }, 400);
+  if (error instanceof RecommendationValidationError)
+    return jsonResponse({ error: error.message }, 400);
   return jsonResponse({ error: 'Could not save this recommendation.' }, 500);
 }

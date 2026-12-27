@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import type { CvLocaleProjection, Locale } from '~/types/content'
+import type { CvPreviewResponse } from '~/types/api'
 definePageMeta({ layout: 'admin', middleware: 'admin-auth' })
 useResponseHeader('Cache-Control').value = 'no-store'
 const route = useRoute()
 const id = String(route.params.id)
 const requestFetch = useRequestFetch()
-const { data, error } = await useAsyncData(`admin-cv-preview-${id}`, () => requestFetch<{ projection: CvLocaleProjection; locale: Locale }>(`/api/admin/cv/preview/${encodeURIComponent(id)}`))
+const { data, error } = await useAsyncData(`admin-cv-preview-${id}`, () => requestFetch<CvPreviewResponse>(`/api/admin/cv/preview/${encodeURIComponent(id)}`))
 if (error.value) throw createError({ statusCode: 404, statusMessage: 'CV preview not found' })
 useSeoMeta({ title: 'CV preview · Vikbite', robots: 'noindex, nofollow' })
 </script>

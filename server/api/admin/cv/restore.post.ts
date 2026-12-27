@@ -10,7 +10,7 @@ export default defineEventHandler(async (event) => {
   if (!isTrustedOrigin(request)) return Response.json({ ok: false, message: 'Request could not be completed.' }, { status: 403 });
   const identity = getAdminIdentity(request);
   if (!identity) return Response.json({ ok: false, message: 'Sign in to continue.' }, { status: 401 });
-  let revisionId = '';
+  let revisionId: string;
   try {
     const form = await request.formData();
     const value = form.get('revisionId');

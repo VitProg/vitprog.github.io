@@ -12,7 +12,7 @@ export default defineEventHandler(async (event) => {
   const identity = getAdminIdentity(request);
   if (!identity) return Response.json({ ok: false, errors: ['Sign in to continue.'] }, { status: 401 });
   let upload;
-  let previewId = '';
+  let previewId: string;
   try {
     const form = await readCvFormData(request);
     upload = await readCvUpload(form);

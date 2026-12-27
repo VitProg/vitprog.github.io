@@ -49,11 +49,17 @@ function hmac(secretValue: string, value: string): string {
 }
 
 function otpHash(email: string, code: string): string {
-  return hmac(secret('OTP_HASH_SECRET', 'local-otp-secret-change-before-production'), `${email}\0${code}`);
+  return hmac(
+    secret('OTP_HASH_SECRET', 'local-otp-secret-change-before-production'),
+    `${email}\0${code}`,
+  );
 }
 
 function sessionHash(token: string): string {
-  return hmac(secret('ADMIN_SESSION_SECRET', 'local-session-secret-change-before-production'), token);
+  return hmac(
+    secret('ADMIN_SESSION_SECRET', 'local-session-secret-change-before-production'),
+    token,
+  );
 }
 
 export function initAdminAuth(): void {
@@ -95,34 +101,49 @@ export function initAdminAuth(): void {
 }
 
 function rateKey(value: string): string {
-  return hmac(secret('OTP_HASH_SECRET', 'local-otp-secret-change-before-production'), `rate\0${value}`);
+  return hmac(
+    secret('OTP_HASH_SECRET', 'local-otp-secret-change-before-production'),
+    `rate\0${value}`,
+  );
 }
 
 function takeRateLimit(key: string, now: number, maxAttempts: number, windowMs: number): boolean {
   const db = getDb();
   const hashedKey = rateKey(key);
-  const row = db.prepare(
-    'SELECT window_started_at AS windowStartedAt, attempts, blocked_until AS blockedUntil FROM login_rate_limits WHERE key_hash = ?',
-  ).get(hashedKey) as { windowStartedAt: number; attempts: number; blockedUntil: number } | undefined;
+  const row = db
+    .prepare(
+      'SELECT window_started_at AS windowStartedAt, attempts, blocked_until AS blockedUntil FROM login_rate_limits WHERE key_hash = ?',
+    )
+    .get(hashedKey) as
+    { windowStartedAt: number; attempts: number; blockedUntil: number } | undefined;
 
   if (row?.blockedUntil && row.blockedUntil > now) return false;
   if (!row || now - row.windowStartedAt >= windowMs) {
-    db.prepare(`INSERT INTO login_rate_limits(key_hash, window_started_at, attempts, blocked_until)
+    db.prepare(
+      `INSERT INTO login_rate_limits(key_hash, window_started_at, attempts, blocked_until)
       VALUES (?, ?, 1, 0)
       ON CONFLICT(key_hash) DO UPDATE SET window_started_at = excluded.window_started_at,
-        attempts = 1, blocked_until = 0`).run(hashedKey, now);
+        attempts = 1, blocked_until = 0`,
+    ).run(hashedKey, now);
     return true;
   }
   if (row.attempts >= maxAttempts) {
-    db.prepare('UPDATE login_rate_limits SET blocked_until = ? WHERE key_hash = ?')
-      .run(row.windowStartedAt + windowMs, hashedKey);
+    db.prepare('UPDATE login_rate_limits SET blocked_until = ? WHERE key_hash = ?').run(
+      row.windowStartedAt + windowMs,
+      hashedKey,
+    );
     return false;
   }
-  db.prepare('UPDATE login_rate_limits SET attempts = attempts + 1 WHERE key_hash = ?').run(hashedKey);
+  db.prepare('UPDATE login_rate_limits SET attempts = attempts + 1 WHERE key_hash = ?').run(
+    hashedKey,
+  );
   return true;
 }
 
-export function createOtpChallenge(rawEmail: string, ip: string): { result: OtpRequestResult; code?: string } {
+export function createOtpChallenge(
+  rawEmail: string,
+  ip: string,
+): { result: OtpRequestResult; code?: string } {
   initAdminAuth();
   const email = normalizedEmail(rawEmail);
   if (!isValidEmail(email) || allowedEmail() !== email) return { result: 'not-allowed' };
@@ -130,8 +151,9 @@ export function createOtpChallenge(rawEmail: string, ip: string): { result: OtpR
   const now = Date.now();
   const db = getDb();
   const create = db.transaction(() => {
-    db.prepare('DELETE FROM login_rate_limits WHERE window_started_at < ? AND blocked_until < ?')
-      .run(now - RATE_WINDOW_MS, now);
+    db.prepare(
+      'DELETE FROM login_rate_limits WHERE window_started_at < ? AND blocked_until < ?',
+    ).run(now - RATE_WINDOW_MS, now);
     if (!takeRateLimit(`request:email:${email}`, now, MAX_REQUESTS_PER_WINDOW, RATE_WINDOW_MS)) {
       return { result: 'rate-limited' as const };
     }
@@ -143,10 +165,19 @@ export function createOtpChallenge(rawEmail: string, ip: string): { result: OtpR
     }
 
     const code = randomInt(0, 1_000_000).toString().padStart(6, '0');
-    db.prepare('UPDATE otp_challenges SET consumed_at = ? WHERE email = ? AND consumed_at IS NULL')
-      .run(now, email);
-    db.prepare(`INSERT INTO otp_challenges(id, email, code_hash, created_at, expires_at)
-      VALUES (?, ?, ?, ?, ?)`).run(randomBytes(18).toString('base64url'), email, otpHash(email, code), now, now + OTP_TTL_MS);
+    db.prepare(
+      'UPDATE otp_challenges SET consumed_at = ? WHERE email = ? AND consumed_at IS NULL',
+    ).run(now, email);
+    db.prepare(
+      `INSERT INTO otp_challenges(id, email, code_hash, created_at, expires_at, consumed_at)
+      VALUES (?, ?, ?, ?, ?, NULL)`,
+    ).run(
+      randomBytes(18).toString('base64url'),
+      email,
+      otpHash(email, code),
+      now,
+      now + OTP_TTL_MS,
+    );
     return { result: 'created' as const, code };
   });
   return create();
@@ -154,7 +185,8 @@ export function createOtpChallenge(rawEmail: string, ip: string): { result: OtpR
 
 export function invalidateOtp(rawEmail: string): void {
   initAdminAuth();
-  getDb().prepare('UPDATE otp_challenges SET consumed_at = ? WHERE email = ? AND consumed_at IS NULL')
+  getDb()
+    .prepare('UPDATE otp_challenges SET consumed_at = ? WHERE email = ? AND consumed_at IS NULL')
     .run(Date.now(), normalizedEmail(rawEmail));
 }
 
@@ -164,7 +196,11 @@ function constantTimeHexEqual(left: string, right: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-export function verifyOtpAndCreateSession(rawEmail: string, rawCode: string, ip: string): OtpVerifyResult {
+export function verifyOtpAndCreateSession(
+  rawEmail: string,
+  rawCode: string,
+  ip: string,
+): OtpVerifyResult {
   initAdminAuth();
   const email = normalizedEmail(rawEmail);
   if (!isValidEmail(email) || allowedEmail() !== email || !/^\d{6}$/.test(rawCode)) {
@@ -174,32 +210,45 @@ export function verifyOtpAndCreateSession(rawEmail: string, rawCode: string, ip:
   const now = Date.now();
   const db = getDb();
   const verify = db.transaction((): OtpVerifyResult => {
-    db.prepare('DELETE FROM login_rate_limits WHERE window_started_at < ? AND blocked_until < ?')
-      .run(now - RATE_WINDOW_MS, now);
-    if (!takeRateLimit(`verify:email:${email}`, now, 10, RATE_WINDOW_MS) ||
-        !takeRateLimit(`verify:ip:${ip}`, now, 20, RATE_WINDOW_MS)) {
+    db.prepare(
+      'DELETE FROM login_rate_limits WHERE window_started_at < ? AND blocked_until < ?',
+    ).run(now - RATE_WINDOW_MS, now);
+    if (
+      !takeRateLimit(`verify:email:${email}`, now, 10, RATE_WINDOW_MS) ||
+      !takeRateLimit(`verify:ip:${ip}`, now, 20, RATE_WINDOW_MS)
+    ) {
       return { ok: false, reason: 'rate-limited' };
     }
-    const challenge = db.prepare(`SELECT id, code_hash AS codeHash, expires_at AS expiresAt, attempts
-      FROM otp_challenges WHERE email = ? AND consumed_at IS NULL ORDER BY created_at DESC LIMIT 1`)
-      .get(email) as { id: string; codeHash: string; expiresAt: number; attempts: number } | undefined;
+    const challenge = db
+      .prepare(
+        `SELECT id, code_hash AS codeHash, expires_at AS expiresAt, attempts
+      FROM otp_challenges WHERE email = ? AND consumed_at IS NULL ORDER BY created_at DESC LIMIT 1`,
+      )
+      .get(email) as
+      { id: string; codeHash: string; expiresAt: number; attempts: number } | undefined;
     if (!challenge || challenge.expiresAt <= now || challenge.attempts >= MAX_OTP_ATTEMPTS) {
-      if (challenge) db.prepare('UPDATE otp_challenges SET consumed_at = ? WHERE id = ?').run(now, challenge.id);
+      if (challenge)
+        db.prepare('UPDATE otp_challenges SET consumed_at = ? WHERE id = ?').run(now, challenge.id);
       return { ok: false, reason: 'invalid' };
     }
 
     if (!constantTimeHexEqual(challenge.codeHash, otpHash(email, rawCode))) {
       const attempts = challenge.attempts + 1;
-      db.prepare('UPDATE otp_challenges SET attempts = ?, consumed_at = ? WHERE id = ?')
-        .run(attempts, attempts >= MAX_OTP_ATTEMPTS ? now : null, challenge.id);
+      db.prepare('UPDATE otp_challenges SET attempts = ?, consumed_at = ? WHERE id = ?').run(
+        attempts,
+        attempts >= MAX_OTP_ATTEMPTS ? now : null,
+        challenge.id,
+      );
       return { ok: false, reason: 'invalid' };
     }
 
     db.prepare('UPDATE otp_challenges SET consumed_at = ? WHERE id = ?').run(now, challenge.id);
     const token = randomBytes(32).toString('base64url');
     const expiresAt = now + SESSION_TTL_MS;
-    db.prepare(`INSERT INTO admin_sessions(token_hash, email, created_at, expires_at)
-      VALUES (?, ?, ?, ?)`).run(sessionHash(token), email, now, expiresAt);
+    db.prepare(
+      `INSERT INTO admin_sessions(token_hash, email, created_at, expires_at)
+      VALUES (?, ?, ?, ?)`,
+    ).run(sessionHash(token), email, now, expiresAt);
     return { ok: true, token, identity: { email, expiresAt } };
   });
   return verify();
@@ -208,12 +257,18 @@ export function verifyOtpAndCreateSession(rawEmail: string, rawCode: string, ip:
 export function getAdminIdentity(request: Request): AdminIdentity | null {
   initAdminAuth();
   const cookie = request.headers.get('cookie') ?? '';
-  const token = cookie.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${SESSION_COOKIE}=`))
+  const token = cookie
+    .split(';')
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(`${SESSION_COOKIE}=`))
     ?.slice(SESSION_COOKIE.length + 1);
   if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
   const now = Date.now();
-  const row = getDb().prepare(`SELECT email, expires_at AS expiresAt FROM admin_sessions
-    WHERE token_hash = ? AND revoked_at IS NULL AND expires_at > ?`)
+  const row = getDb()
+    .prepare(
+      `SELECT email, expires_at AS expiresAt FROM admin_sessions
+    WHERE token_hash = ? AND revoked_at IS NULL AND expires_at > ?`,
+    )
     .get(sessionHash(token), now) as AdminIdentity | undefined;
   return row && allowedEmail() === normalizedEmail(row.email) ? row : null;
 }
@@ -221,10 +276,16 @@ export function getAdminIdentity(request: Request): AdminIdentity | null {
 export function revokeAdminSession(request: Request): void {
   initAdminAuth();
   const cookie = request.headers.get('cookie') ?? '';
-  const token = cookie.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${SESSION_COOKIE}=`))
+  const token = cookie
+    .split(';')
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(`${SESSION_COOKIE}=`))
     ?.slice(SESSION_COOKIE.length + 1);
   if (token && /^[A-Za-z0-9_-]{43}$/.test(token)) {
-    getDb().prepare('UPDATE admin_sessions SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL')
+    getDb()
+      .prepare(
+        'UPDATE admin_sessions SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL',
+      )
       .run(Date.now(), sessionHash(token));
   }
 }
@@ -248,7 +309,11 @@ export function isTrustedOrigin(request: Request): boolean {
 }
 
 export function requestIp(request: Request): string {
-  const forwarded = request.headers.get('x-forwarded-for')?.split(',').map((part) => part.trim()).filter(Boolean);
+  const forwarded = request.headers
+    .get('x-forwarded-for')
+    ?.split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
   const candidate = forwarded?.at(-1) ?? request.headers.get('x-real-ip')?.trim();
   return candidate && isIP(candidate) ? candidate : 'unknown';
 }

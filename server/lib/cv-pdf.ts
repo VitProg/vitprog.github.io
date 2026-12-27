@@ -14,20 +14,76 @@ function fonts(): [string, string] {
   const candidates: [string | undefined, string | undefined][] = [
     [process.env.CV_PDF_FONT, process.env.CV_PDF_FONT_BOLD],
     [join(windows, 'arial.ttf'), join(windows, 'arialbd.ttf')],
-    ['/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'],
+    [
+      '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+      '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+    ],
   ];
+
   for (const [regular, bold] of candidates) {
     if (regular && bold && existsSync(regular) && existsSync(bold)) return [regular, bold];
   }
+
   throw new Error('Configure CV_PDF_FONT and CV_PDF_FONT_BOLD or install DejaVu Sans.');
+}
+
+function sectionLabels(locale: Locale) {
+  if (locale === 'ru') {
+    return {
+      contact: 'Контакты',
+      about: 'О себе',
+      experience: 'Опыт',
+      projects: 'Избранные проекты',
+      education: 'Образование',
+      certifications: 'Обучение и сертификаты',
+      languages: 'Языки',
+      skills: 'Навыки',
+      technologies: 'Технологии',
+      topSkills: 'Ключевые навыки',
+      verify: 'Проверить сертификат',
+    };
+  }
+  if (locale === 'es') {
+    return {
+      contact: 'Contacto',
+      about: 'Sobre mí',
+      experience: 'Experiencia',
+      projects: 'Proyectos destacados',
+      education: 'Formación académica',
+      certifications: 'Formación y certificaciones',
+      languages: 'Idiomas',
+      skills: 'Competencias',
+      technologies: 'Tecnologías',
+      topSkills: 'Competencias principales',
+      verify: 'Verificar certificado',
+    };
+  }
+  return {
+    contact: 'Contact',
+    about: 'About',
+    experience: 'Experience',
+    projects: 'Selected Projects',
+    education: 'Education',
+    certifications: 'Licenses & Certifications',
+    languages: 'Languages',
+    skills: 'Skills',
+    technologies: 'Technologies',
+    topSkills: 'Top skills',
+    verify: 'Verify certificate',
+  };
 }
 
 function renderCv(cv: CvLocaleProjection): Promise<Buffer> {
   const [regular, bold] = fonts();
-  const doc = new PDFDocument({ size: 'A4', margin, bufferPages: true, font: regular, info: {
-    Title: `${cv.name} — ${cv.role}`, Author: cv.name,
-  } });
+  const doc = new PDFDocument({
+    size: 'A4',
+    margin,
+    bufferPages: true,
+    font: regular,
+    info: { Title: `${cv.name} — ${cv.role}`, Author: cv.name },
+  });
   doc.registerFont('Regular', regular).registerFont('Bold', bold);
+
   const chunks: Buffer[] = [];
   const result = new Promise<Buffer>((resolve, reject) => {
     doc.on('data', (chunk: Buffer) => chunks.push(chunk));
@@ -35,12 +91,22 @@ function renderCv(cv: CvLocaleProjection): Promise<Buffer> {
     doc.on('error', reject);
   });
   const width = doc.page.width - margin * 2;
+  const labels = sectionLabels(cv.locale);
 
   function keepTogether(height: number) {
     if (doc.y > margin && doc.y + height > doc.page.height - margin) doc.addPage();
   }
 
-  function text(value: string, size = 10, color = ink, weight = 'Regular', gap = 4, indent = 0, link?: string) {
+  function text(
+    value: string,
+    size = 10,
+    color = ink,
+    weight: 'Regular' | 'Bold' = 'Regular',
+    gap = 4,
+    indent = 0,
+    link?: string,
+  ) {
+    if (!value) return;
     doc.font(weight).fontSize(size).fillColor(color);
     const options = { width: width - indent, lineGap: 2, ...(link ? { link } : {}) };
     keepTogether(doc.heightOfString(value, options));
@@ -48,35 +114,18 @@ function renderCv(cv: CvLocaleProjection): Promise<Buffer> {
     doc.y += gap;
   }
 
-  function measuredText(value: string, size = 10, weight = 'Regular', indent = 0) {
-    doc.font(weight).fontSize(size);
-    return doc.heightOfString(value, { width: width - indent, lineGap: 2 });
+  function heading(value: string) {
+    keepTogether(25);
+    doc.y += 10;
+    text(value, 15, accent, 'Bold', 6);
   }
 
-  function firstBodyHeight(block: CvLocaleProjection['sections'][number]['blocks'][number] | undefined) {
-    if (!block) return 0;
-    if (block.type === 'list') {
-      const item = block.items[0];
-      return item ? measuredText(`•  ${item}`, 10, 'Regular', 10) + 3 : 0;
-    }
-    if (block.type === 'subheading') {
-      return measuredText(block.text, block.level === 3 ? 12 : 10.5, 'Bold') + 4;
-    }
-    return measuredText(block.text) + 4;
+  function bullet(value: string) {
+    text(`•  ${value}`, 10, ink, 'Regular', 3, 10);
   }
 
-  function sectionLeadHeight(blocks: CvLocaleProjection['sections'][number]['blocks']) {
-    const first = blocks[0];
-    if (first?.type === 'subheading') {
-      return firstBodyHeight(first) + firstBodyHeight(blocks[1]);
-    }
-    return firstBodyHeight(first);
-  }
-
-  function renderContactText(value: string, weight = 'Regular') {
-    const url = value.match(/https?:\/\/[^\s)]+/i)?.[0];
-    const email = value.match(/[^\s:]+@[^\s:]+\.[^\s:]+/)?.[0];
-    text(value, 9, muted, weight, 1, 0, url ?? (email ? `mailto:${email}` : undefined));
+  function dateRange(start: string, end: string) {
+    return [start, end].filter(Boolean).join(' – ');
   }
 
   text(cv.name, 28, ink, 'Bold', 3);
@@ -84,43 +133,111 @@ function renderCv(cv: CvLocaleProjection): Promise<Buffer> {
   if (cv.headline) text(cv.headline, 10, ink, 'Regular', 5);
   for (const line of cv.headerLines) text(line, 9.5, muted);
 
-  const contact = cv.sections.find((section) => section.id === 'contact');
-  if (contact) {
-    for (const block of contact.blocks) {
-      if (block.type === 'list') {
-        for (const item of block.items) renderContactText(item);
-      } else {
-        renderContactText(block.text, block.type === 'subheading' ? 'Bold' : 'Regular');
-      }
+  heading(labels.contact);
+  for (const contact of cv.contacts) {
+    const target =
+      contact.url || (contact.value.includes('@') ? `mailto:${contact.value}` : undefined);
+    text(`${contact.label}: ${contact.value}`, 9, muted, 'Regular', 1, 0, target);
+  }
+
+  heading(labels.about);
+  for (const paragraph of cv.about) text(paragraph);
+
+  heading(labels.experience);
+  for (const job of cv.experience) {
+    const title = [job.company, job.title].filter(Boolean).join(' — ');
+    keepTogether(28);
+    text(title, 12, ink, 'Bold', 2);
+    const meta = [job.employmentType, dateRange(job.start, job.end), job.location, job.domain]
+      .filter(Boolean)
+      .join(' · ');
+    if (meta) text(meta, 9, muted, 'Regular', 4);
+    if (job.description) text(job.description);
+
+    for (const role of job.roles) {
+      const roleTitle = [role.title, dateRange(role.start, role.end)].filter(Boolean).join(' · ');
+      const isCompanyTitle =
+        job.roles.length === 1 &&
+        role.title === job.title &&
+        role.start === job.start &&
+        role.end === job.end;
+      if (roleTitle && !isCompanyTitle) text(roleTitle, 10.5, ink, 'Bold', 3, 6);
+      if (role.description) text(role.description, 10, ink, 'Regular', 4, isCompanyTitle ? 0 : 6);
+      for (const achievement of role.achievements) bullet(achievement);
+    }
+
+    if (job.technologies.length) {
+      text(`${labels.technologies}: ${job.technologies.join(', ')}`, 9, muted, 'Regular', 5);
     }
   }
 
-  for (const section of cv.sections) {
-    if (section.id === 'contact') continue;
-    const titleHeight = measuredText(section.title, 15, 'Bold') + 6;
-    keepTogether(10 + titleHeight + sectionLeadHeight(section.blocks));
-    doc.y += 10;
-    text(section.title, 15, accent, 'Bold', 6);
-    for (let blockIndex = 0; blockIndex < section.blocks.length; blockIndex += 1) {
-      const block = section.blocks[blockIndex];
-      if (block.type === 'subheading') {
-        keepTogether(firstBodyHeight(block) + firstBodyHeight(section.blocks[blockIndex + 1]));
-        doc.y += 5;
-        text(block.text, block.level === 3 ? 12 : 10.5, ink, 'Bold', 4);
-      } else if (block.type === 'list') {
-        for (const item of block.items) text(`•  ${item}`, 10, ink, 'Regular', 3, 10);
-      } else {
-        text(block.text);
+  if (cv.projects.length) {
+    heading(labels.projects);
+    for (const project of cv.projects) {
+      text([project.title, project.tagline].filter(Boolean).join(' — '), 11, ink, 'Bold', 3);
+      if (project.description) text(project.description);
+      if (project.technologies.length) {
+        text(`${labels.technologies}: ${project.technologies.join(', ')}`, 9, muted, 'Regular', 3);
       }
+      for (const link of project.links)
+        text(link.label || link.url, 9, accent, 'Regular', 2, 0, link.url);
+    }
+  }
+
+  if (cv.education.length) {
+    heading(labels.education);
+    for (const item of cv.education) {
+      text(item.institution, 10.5, ink, 'Bold', 2);
+      if (item.program) text(item.program);
+      if (dateRange(item.start, item.end))
+        text(dateRange(item.start, item.end), 9, muted, 'Regular', 2);
+      if (item.details) text(item.details);
+    }
+  }
+
+  if (cv.certifications.length) {
+    heading(labels.certifications);
+    for (const item of cv.certifications) {
+      text(item.name, 10.5, ink, 'Bold', 2);
+      const metadata = [item.provider, item.workload, item.issued, item.credentialId]
+        .filter(Boolean)
+        .join(' · ');
+      if (metadata) text(metadata, 9, muted, 'Regular', 2);
+      if (item.verificationUrl)
+        text(labels.verify, 9, accent, 'Regular', 3, 0, item.verificationUrl);
+    }
+  }
+
+  if (cv.languages.length) {
+    heading(labels.languages);
+    for (const language of cv.languages) {
+      text([language.name, language.proficiency].filter(Boolean).join(' — '), 10);
+    }
+  }
+
+  if (cv.skillGroups.length || cv.topSkills.length) {
+    heading(labels.skills);
+    if (cv.topSkills.length)
+      text(`${labels.topSkills}: ${cv.topSkills.join(' · ')}`, 10, ink, 'Bold');
+    for (const group of cv.skillGroups) {
+      text(`${group.category}: ${group.skills.join(', ')}`);
     }
   }
 
   const pages = doc.bufferedPageRange();
   for (let index = 0; index < pages.count; index += 1) {
     doc.switchToPage(pages.start + index);
-    doc.font('Regular').fontSize(8).fillColor(muted)
-      .text(`${index + 1} / ${pages.count}`, margin, doc.page.height - 29, { width, align: 'right', lineBreak: false });
+    doc
+      .font('Regular')
+      .fontSize(8)
+      .fillColor(muted)
+      .text(`${index + 1} / ${pages.count}`, margin, doc.page.height - 29, {
+        width,
+        align: 'right',
+        lineBreak: false,
+      });
   }
+
   doc.end();
   return result;
 }

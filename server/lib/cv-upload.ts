@@ -46,9 +46,11 @@ export type CvUpload =
 
 async function readMarkdownFile(value: FormDataEntryValue | null, label: string): Promise<string> {
   if (!(value instanceof File)) throw new Error(`Choose a Markdown file for ${label}.`);
-  if (!/\.md$/i.test(value.name)) throw new Error(`${label.toUpperCase()} upload must use a .md file.`);
+  if (!/\.md$/i.test(value.name))
+    throw new Error(`${label.toUpperCase()} upload must use a .md file.`);
   if (value.size === 0) throw new Error(`${label.toUpperCase()} Markdown file is empty.`);
-  if (value.size > MAX_FILE_BYTES) throw new Error(`${label.toUpperCase()} Markdown file exceeds 1 MiB.`);
+  if (value.size > MAX_FILE_BYTES)
+    throw new Error(`${label.toUpperCase()} Markdown file exceeds 1 MiB.`);
   return value.text();
 }
 

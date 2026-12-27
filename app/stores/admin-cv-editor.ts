@@ -1,5 +1,5 @@
-import { defineStore } from 'pinia'
-import type { CvLocaleProjection, Locale } from '~/types/content'
+import { defineStore } from 'pinia';
+import type { CvLocaleProjection, Locale } from '~/types/content';
 
 export const useAdminCvEditorStore = defineStore('admin-cv-editor', {
   state: () => ({
@@ -14,34 +14,39 @@ export const useAdminCvEditorStore = defineStore('admin-cv-editor', {
     version: 0,
   }),
   getters: {
-    dirty: (state) => Boolean(state.projection && state.initial && JSON.stringify(state.projection) !== JSON.stringify(state.initial)),
+    dirty: (state) =>
+      Boolean(
+        state.projection &&
+        state.initial &&
+        JSON.stringify(state.projection) !== JSON.stringify(state.initial),
+      ),
   },
   actions: {
     initialize(locale: Locale, projection: CvLocaleProjection | undefined, revision: number) {
-      this.locale = locale
-      this.initial = projection ? JSON.parse(JSON.stringify(projection)) : null
-      this.projection = projection ? JSON.parse(JSON.stringify(projection)) : null
-      this.baseRevision = revision
-      this.previewId = ''
-      this.previewLinks = []
-      this.busy = false
-      this.status = 'Make a preview before publishing.'
-      this.version = 0
+      this.locale = locale;
+      this.initial = projection ? JSON.parse(JSON.stringify(projection)) : null;
+      this.projection = projection ? JSON.parse(JSON.stringify(projection)) : null;
+      this.baseRevision = revision;
+      this.previewId = '';
+      this.previewLinks = [];
+      this.busy = false;
+      this.status = 'Make a preview before publishing.';
+      this.version = 0;
     },
     invalidatePreview() {
-      this.version += 1
-      this.previewId = ''
-      this.previewLinks = []
-      this.status = 'Changes made. Preview again before publishing.'
+      this.version += 1;
+      this.previewId = '';
+      this.previewLinks = [];
+      this.status = 'Changes made. Preview again before publishing.';
     },
     clear() {
-      this.initial = null
-      this.projection = null
-      this.previewId = ''
-      this.previewLinks = []
-      this.busy = false
-      this.status = ''
-      this.version = 0
+      this.initial = null;
+      this.projection = null;
+      this.previewId = '';
+      this.previewLinks = [];
+      this.busy = false;
+      this.status = '';
+      this.version = 0;
     },
   },
-})
+});

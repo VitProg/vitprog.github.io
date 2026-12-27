@@ -9,7 +9,15 @@ const MAX_EDGE = 12_000;
 const MAX_PIXELS = 60_000_000;
 
 function dimensions(width: number, height: number): { width: number; height: number } {
-  if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1 || width > MAX_EDGE || height > MAX_EDGE || width * height > MAX_PIXELS) {
+  if (
+    !Number.isSafeInteger(width) ||
+    !Number.isSafeInteger(height) ||
+    width < 1 ||
+    height < 1 ||
+    width > MAX_EDGE ||
+    height > MAX_EDGE ||
+    width * height > MAX_PIXELS
+  ) {
     throw new Error('Image dimensions are outside the allowed limits.');
   }
   return { width, height };
@@ -17,9 +25,14 @@ function dimensions(width: number, height: number): { width: number; height: num
 
 function jpegDimensions(bytes: Buffer): { width: number; height: number } {
   let offset = 2;
-  const sof = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]);
+  const sof = new Set([
+    0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf,
+  ]);
   while (offset + 4 <= bytes.length) {
-    if (bytes[offset] !== 0xff) { offset += 1; continue; }
+    if (bytes[offset] !== 0xff) {
+      offset += 1;
+      continue;
+    }
     while (bytes[offset] === 0xff) offset += 1;
     const marker = bytes[offset++];
     if (marker === undefined || marker === 0xd9 || marker === 0xda) break;
@@ -47,13 +60,25 @@ function webpDimensions(bytes: Buffer): { width: number; height: number } {
       return dimensions(1 + bytes.readUIntLE(start + 4, 3), 1 + bytes.readUIntLE(start + 7, 3));
     }
     if (name === 'VP8L' && length >= 5 && bytes[start] === 0x2f) {
-      const b1 = bytes[start + 1]; const b2 = bytes[start + 2]; const b3 = bytes[start + 3]; const b4 = bytes[start + 4];
+      const b1 = bytes[start + 1];
+      const b2 = bytes[start + 2];
+      const b3 = bytes[start + 3];
+      const b4 = bytes[start + 4];
       const width = 1 + b1 + ((b2 & 0x3f) << 8);
       const height = 1 + ((b2 >> 6) & 0x03) + (b3 << 2) + ((b4 & 0x0f) << 10);
       return dimensions(width, height);
     }
-    if (name === 'VP8 ' && length >= 10 && bytes[start + 3] === 0x9d && bytes[start + 4] === 0x01 && bytes[start + 5] === 0x2a) {
-      return dimensions(bytes.readUInt16LE(start + 6) & 0x3fff, bytes.readUInt16LE(start + 8) & 0x3fff);
+    if (
+      name === 'VP8 ' &&
+      length >= 10 &&
+      bytes[start + 3] === 0x9d &&
+      bytes[start + 4] === 0x01 &&
+      bytes[start + 5] === 0x2a
+    ) {
+      return dimensions(
+        bytes.readUInt16LE(start + 6) & 0x3fff,
+        bytes.readUInt16LE(start + 8) & 0x3fff,
+      );
     }
     offset = start + length + (length % 2);
   }
@@ -61,17 +86,27 @@ function webpDimensions(bytes: Buffer): { width: number; height: number } {
 }
 
 export function validatePortfolioImage(bytes: Buffer): ValidatedPortfolioImage {
-  if (bytes.length < 16 || bytes.length > MAX_FILE_BYTES) throw new Error('Images must be between 16 bytes and 8 MiB.');
+  if (bytes.length < 16 || bytes.length > MAX_FILE_BYTES)
+    throw new Error('Images must be between 16 bytes and 8 MiB.');
   let mimeType: ValidatedPortfolioImage['mimeType'];
   let size: { width: number; height: number };
   if (bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) {
     mimeType = 'image/png';
-    if (bytes.toString('ascii', 12, 16) !== 'IHDR' || bytes.length < 24) throw new Error('PNG header is invalid.');
+    if (bytes.toString('ascii', 12, 16) !== 'IHDR' || bytes.length < 24)
+      throw new Error('PNG header is invalid.');
     size = dimensions(bytes.readUInt32BE(16), bytes.readUInt32BE(20));
-  } else if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[bytes.length - 2] === 0xff && bytes[bytes.length - 1] === 0xd9) {
+  } else if (
+    bytes[0] === 0xff &&
+    bytes[1] === 0xd8 &&
+    bytes[bytes.length - 2] === 0xff &&
+    bytes[bytes.length - 1] === 0xd9
+  ) {
     mimeType = 'image/jpeg';
     size = jpegDimensions(bytes);
-  } else if (bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP') {
+  } else if (
+    bytes.toString('ascii', 0, 4) === 'RIFF' &&
+    bytes.toString('ascii', 8, 12) === 'WEBP'
+  ) {
     mimeType = 'image/webp';
     size = webpDimensions(bytes);
   } else {
