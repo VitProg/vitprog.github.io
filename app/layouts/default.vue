@@ -219,7 +219,7 @@ onBeforeUnmount(() => {
     <header class="top">
       <div class="top-inner">
         <NuxtLink class="brand" :to="localeRoot"
-          ><img class="mark" src="/assets/mark.svg" alt="" width="35" height="35" /><span
+          ><img class="mark" src="/favicon.svg" alt="" width="35" height="35" /><span
             >Viktor Zhokhov</span
           ></NuxtLink
         >
