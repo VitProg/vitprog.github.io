@@ -1,0 +1,26 @@
+{
+  "name": "vikbite-nuxt-site",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@9.10.0",
+  "engines": { "node": ">=24 <25", "pnpm": ">=9.10" },
+  "scripts": { "dev": "nuxt dev --host localhost --port 4321", "build": "nuxt build", "preview": "nuxt preview --host 0.0.0.0", "start": "node .output/server/index.mjs" },
+  "dependencies": {
+    "@pinia/nuxt": "^1.0.4",
+    "better-sqlite3": "^12.4.1",
+    "h3": "^1.15.1",
+    "nuxt": "^4.7.1",
+    "nodemailer": "^7.0.10",
+    "pdfkit": "^0.17.2",
+    "pinia": "^4.1.1",
+    "vue": "^3.5.48",
+    "vue-router": "^4.6.5"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^24.10.1",
+    "@types/nodemailer": "^7.0.4",
+    "@types/pdfkit": "^0.17.3",
+    "typescript": "~5.9.3"
+  }
+}

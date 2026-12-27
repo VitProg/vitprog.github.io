@@ -1,1 +1,10 @@
 .idea
+node_modules/
+.astro/
+.nuxt/
+.output/
+.data/
+data/
+.env
+.env.*
+!.env.example

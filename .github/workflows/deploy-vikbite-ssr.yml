@@ -1,4 +1,4 @@
-name: Deploy vikbite.eu (Astro SSR)
+name: Deploy vikbite.eu (Nuxt SSR)
 
 on:
   workflow_dispatch:
@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   publish:
-    name: Build, publish and deploy Astro SSR
+    name: Build, publish and deploy Nuxt SSR
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -37,7 +37,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: astro-site/Dockerfile
+          file: Dockerfile
           push: true
           tags: ghcr.io/vitprog/vitprog.github.io:sha-${{ github.sha }}
 
@@ -66,7 +66,7 @@ jobs:
         if: always()
         run: |
           {
-            echo '## Astro SSR deployment'
+            echo '## Nuxt SSR deployment'
             printf -- '- Commit: `%s`\n' "$COMMIT_SHA"
             printf -- '- Image: `%s:sha-%s`\n' "$IMAGE" "$COMMIT_SHA"
             echo '- Site: https://vikbite.eu/'

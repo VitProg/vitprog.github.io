@@ -1,56 +1,47 @@
-# Задача 08 — Ручной deploy через GitHub Actions
+# Задача 08 — Ручной deploy Nuxt через GitHub Actions
 
 ## Цель
 
-Сохранить публикацию приложения по кнопке. Git push сам по себе ничего не выкладывает; workflow запускается через GitHub Actions UI и выкатывает выбранную ревизию приложения.
+Публиковать Nuxt SSR image по кнопке. Обычный push не запускает deployment. Workflow берёт выбранную в GitHub ревизию, собирает её в immutable image и передаёт серверному wrapper только короткую команду с commit SHA.
 
 ## Workflow
 
-- Триггер только `workflow_dispatch`.
-- Пользователь выбирает branch в GitHub UI; workflow фиксирует commit SHA, который GitHub передал для этого запуска.
-- Workflow проверяет исходники и собирает production Docker image.
-- Image публикуется в GHCR immutable tag `sha-<github.sha>`.
-- Workflow вызывает server deploy wrapper ограниченной SSH-командой для `vikbite:web` и этого SHA-тега.
-- Серверный deployment tool скачивает образ и обновляет service `web`. При первом deploy он напрямую переключает Caddy с `file_server` на Astro Node reverse proxy; параллельный статический сайт и сохранённая копия старого сайта не предусматриваются.
-- Перед переключением Caddy проверить готовность Astro по внутреннему адресу. После переключения проверить публичный HTTPS. Для следующих deploy использовать rollback только на предыдущий Astro image, если он доступен; старую статическую версию не включать в rollback chain.
-- Deploy не заменяет SQLite volume, не отзывает `admin_sessions` и не меняет session secret.
-- На странице Actions выводятся выбранный commit, image tag, результат health check и итоговый URL.
+- `.github/workflows/deploy-vikbite-ssr.yml` запускается только по `workflow_dispatch`.
+- Workflow собирает `Dockerfile` из корня репозитория и публикует `ghcr.io/vitprog/vitprog.github.io:sha-<github.sha>`.
+- После публикации image workflow вызывает ограниченную SSH-команду `web sha-<40 lowercase hex>`.
+- Серверный deployment tool скачивает образ, обновляет Compose service `web`, ждёт healthcheck и возвращает предыдущий Nuxt image, если новый не стал healthy.
+- Первый переход переключает Caddy с прежнего статического корня на внутренний Node SSR service. Серверный Caddy и внешний маршрут меняются только во время отдельной ручной выкладки.
+- Deployment не заменяет SQLite volume, не отзывает `admin_sessions` и не ротирует session secret.
+- Actions summary показывает commit SHA, image tag, результат workflow и URL сайта.
 
 ## SSH и permissions
 
-- Использовать отдельный dedicated SSH key для этого deployment.
-- Ключ имеет forced command; нельзя получить shell, port forwarding или произвольную sudo-команду.
-- Разрешённая команда валидирует точную пару `web sha-<40 hex>` и жёстко привязывает её к проекту `vikbite`.
-- Private key хранить только в repository/environment secret.
-- Pin SSH host key в versioned `known_hosts`; не отключать host verification.
-- Workflow permissions минимальны: contents read и package write для GHCR.
-- Если GHCR image private, серверный pull credential хранить на сервере с ограниченными правами. Если image public, отдельный pull token не нужен.
+- Используется отдельный dedicated SSH key только для vikbite.eu.
+- Forced command принимает строго `web sha-<40 lowercase hex>`, привязывает команду к `vikbite:web` и не предоставляет интерактивную shell или port forwarding.
+- Private key хранится в GitHub secret `VIKBITE_SSH_PRIVATE_KEY`. SSH host key закреплён в `deploy/known_hosts`; проверка host key не отключается.
+- Workflow permissions минимальны: `contents: read` и `packages: write`.
+- Для private GHCR image на сервере хранится ограниченный pull credential; если image public, отдельный pull token не требуется.
 
-## Реализация в репозитории и prerequisite сервера
+## Текущее состояние и prerequisites сервера
 
-- Для Astro добавлен отдельный manual workflow `.github/workflows/deploy-vikbite-ssr.yml`. Он собирает `astro-site/Dockerfile`, публикует `ghcr.io/vitprog/vitprog.github.io:sha-<github.sha>` и отправляет SSH-команду строго в формате `web sha-<40 lowercase hex>`.
-- Workflow использует GitHub secret `VIKBITE_SSH_PRIVATE_KEY` и закреплённый ключ из `deploy/known_hosts`; image push использует `GITHUB_TOKEN` с `packages: write`.
-- Существующий `.github/workflows/deploy-vikbite.yml` всё ещё публикует статический архив. До первой production-публикации SSR его нужно отключить, чтобы не оставить кнопку, способную перезаписать сайт статикой. Этот workflow намеренно не изменён при подготовке SSR-пути.
-- На сервере необходимо настроить dedicated ключ так, чтобы forced command вызывал `/opt/platform/bin/deploy-wrapper`, а allowlist пропускал только пару `vikbite:web` с SHA-тегом. Wrapper должен передать тег существующему `/opt/platform/bin/deploy`, дождаться container health и выполнить rollback на предыдущий Astro image при неуспехе. Произвольный shell и команды вне allowlist запрещены.
-- Платформенный deploy target должен указывать на `astro-site/compose.yml`, задавать `IMAGE_TAG=sha-<sha>` при Compose invocation и работать из `/opt/apps/vikbite`. Файл `.env` там содержит app secrets, имеет mode `600`, сохраняется между deploy и не пересоздаётся workflow; `IMAGE_TAG` передаётся отдельно инструментом deploy, если это нужно текущей платформенной схеме.
-- Один раз подготовить `/opt/apps/vikbite/data` с владельцем UID/GID контейнерного `node` (1000:1000) и ограниченными правами, внешнюю Docker network `web` и Caddy reverse proxy на alias `vikbite-web:4321`. У сервиса нет host port. До включения public route проверить внутренний health URL и затем HTTPS URL.
-- `.env` должен содержать разрешённый admin email, `SITE_ORIGIN`, неизменный `ADMIN_SESSION_SECRET`, `OTP_HASH_SECRET`, SMTP settings и production `MAIL_FROM`. Секреты не помещать в image или workflow variables.
-- Сервер должен иметь доступ к GHCR (настроить pull credential с ограниченными правами, если image не public), Docker Compose и совместимую `linux/amd64` архитектуру.
-- Выполнение этих серверных prerequisites и actual deploy требуют доступа к платформенному серверу, которого в локальном проекте нет; они не выполняются этим изменением.
+- Workflow в репозитории собирает `Dockerfile`, отправляет image с SHA-тегом и сохраняет команду `web sha-<sha>`.
+- Нужный серверный deploy wrapper/allowlist для этого контракта, Compose target `vikbite:web`, GHCR pull и health-based rollback ещё должны быть проверены и настроены на платформенном сервере. Локальные файлы репозитория не управляют `/opt/platform/bin/deploy` и не подтверждают его текущую конфигурацию.
+- До включения workflow убедиться, что server wrapper запускает Nuxt Compose-файл `compose.yml` из `/opt/apps/vikbite`, передаёт `IMAGE_TAG=sha-<sha>`, сохраняет `.env` mode `600` и persistent `/opt/apps/vikbite/data`.
+- Внешняя Docker network `web` должна существовать; Caddy upstream — `vikbite-web:4321`. У сервиса нет host port.
+- Environment включает email `vikbite@gmail.com`, `SITE_ORIGIN`, неизменные `ADMIN_SESSION_SECRET`, `OTP_HASH_SECRET`, SMTP settings и production `MAIL_FROM`. Секреты остаются на сервере и не попадают в image, workflow arguments или logs.
+- Серверная настройка allowlist, фактическое переключение Caddy и deployment в рамках локальных изменений не выполняются.
 
 ## Публикация CV отдельно от приложения
 
-- Загрузка Markdown через админку не вызывает workflow и не создаёт git commit.
-- Workflow нужен при изменениях UI, SSR loader, маршрутов, auth или admin logic.
-- Код приложения не должен перетирать persistent CV data при новом image.
+- Markdown-импорт и визуальный редактор сохраняют CV в SQLite. Они не запускают GitHub Actions и не создают commit.
+- Workflow нужен при изменениях UI, SSR, API routes, auth или admin logic.
+- Новый image не перезаписывает опубликованный документ, версии, assets или сессии из SQLite.
 
 ## Приёмка
 
-- На вкладке Actions видна кнопка запуска workflow вручную.
-- Push commit не запускает deployment.
-- Успешный run выкатывает заданный SHA, а не неявно latest.
-- Повторный запуск того же SHA допустим и безопасен.
-- Неуспешная сборка не меняет production.
-- После первого перехода неуспешный health check возвращает предыдущий Astro image, если он существует; возврат к старому статическому сайту не предусмотрен.
-- Успешный redeploy сохраняет контент SQLite и действующие admin sessions.
-- Проверка SSH host key включена; workflow не печатает private key или secrets.
+- На странице Actions есть кнопка запуска Nuxt SSR workflow вручную; обычный push deployment не запускает.
+- Успешный запуск публикует выбранный SHA, а не изменяемый `latest` tag.
+- Неуспешная сборка не меняет production; неуспешный healthcheck возвращает предыдущий Nuxt image.
+- Повторный запуск одного SHA остаётся безопасным.
+- После redeploy сохраняются SQLite content и действующие admin sessions.
+- SSH host key проверяется; workflow не печатает secrets.
