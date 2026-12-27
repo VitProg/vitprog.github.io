@@ -36,9 +36,10 @@ onMounted(async () => {
       .filter((i) => items.value[i]?.id !== previous);
     index.value = candidates[Math.floor(Math.random() * candidates.length)] ?? 0;
   }
-  if (items.value[index.value]) {
+  const selected = items.value[index.value];
+  if (selected) {
     try {
-      sessionStorage.setItem(key, items.value[index.value].id);
+      sessionStorage.setItem(key, selected.id);
     } catch {
       /* storage may be disabled */
     }
@@ -50,13 +51,16 @@ onMounted(async () => {
 watch(
   [() => items.value.length, paused],
   () => {
-    if (timer) clearInterval(timer);
+    if (timer) {
+      clearInterval(timer);
+    }
     if (
       items.value.length < 2 ||
       paused.value ||
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    )
+    ) {
       return;
+    }
     timer = setInterval(() => {
       index.value = (index.value + 1) % items.value.length;
     }, 9000);
@@ -64,7 +68,9 @@ watch(
   { immediate: true },
 );
 onBeforeUnmount(() => {
-  if (timer) clearInterval(timer);
+  if (timer) {
+    clearInterval(timer);
+  }
   document.removeEventListener('visibilitychange', updateVisibility);
 });
 function move(offset: number) {

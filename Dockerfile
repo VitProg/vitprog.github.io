@@ -16,7 +16,7 @@ COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . ./
 COPY cv/V4_EN.md cv/V4_RU.md cv/V4_ES.md ./cv/
-RUN pnpm build
+RUN pnpm typecheck && pnpm build
 
 FROM node:24-bookworm-slim AS runtime
 ENV NODE_ENV=production \

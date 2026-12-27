@@ -88,13 +88,16 @@ function clean(value: string): string {
     .trim();
 }
 function linksIn(value: string): Array<{ label: string; url: string }> {
-  const result = [...value.matchAll(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g)].map((m) => ({
-    label: clean(m[1]),
-    url: m[2],
-  }));
-  for (const url of value.match(/https?:\/\/[^\s)]+/g) ?? [])
-    if (!result.some((item) => item.url === url))
+  const result = [...value.matchAll(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g)].flatMap((match) => {
+    const label = match[1];
+    const url = match[2];
+    return label && url ? [{ label: clean(label), url }] : [];
+  });
+  for (const url of value.match(/https?:\/\/[^\s)]+/g) ?? []) {
+    if (!result.some((item) => item.url === url)) {
       result.push({ label: url.replace(/^https?:\/\//, '').replace(/\/$/, ''), url });
+    }
+  }
   return result;
 }
 function parseNodes(source: string): {
@@ -104,47 +107,76 @@ function parseNodes(source: string): {
   headerLines: string[];
   sections: Section[];
 } {
-  if (Buffer.byteLength(source, 'utf8') > 1024 * 1024)
+  if (Buffer.byteLength(source, 'utf8') > 1024 * 1024) {
     throw new Error('CV Markdown exceeds the 1 MiB upload limit.');
-  if (/<\/?[a-z][^>]*>/i.test(source))
+  }
+  if (/<\/?[a-z][^>]*>/i.test(source)) {
     throw new Error('Raw HTML is not accepted. Use Markdown text and links.');
+  }
   const lines = source
     .replace(/^\uFEFF/, '')
     .replace(/\r\n?/g, '\n')
     .split('\n');
   const titleIndex = lines.findIndex((line) => /^#\s+/.test(line));
-  if (titleIndex < 0) throw new Error('CV must start with a level-one heading.');
-  const name = clean(lines[titleIndex].replace(/^#\s+/, '').replace(/\s+[—–-]\s+CV$/i, ''));
+  if (titleIndex < 0) {
+    throw new Error('CV must start with a level-one heading.');
+  }
+  const titleLine = lines[titleIndex];
+  if (titleLine === undefined) {
+    throw new Error('CV title could not be read.');
+  }
+  const name = clean(titleLine.replace(/^#\s+/, '').replace(/\s+[—–-]\s+CV$/i, ''));
   const firstSection = lines.findIndex((line, i) => i > titleIndex && /^##\s+/.test(line));
-  if (firstSection < 0) throw new Error('CV must contain named sections.');
+  if (firstSection < 0) {
+    throw new Error('CV must contain named sections.');
+  }
   let role = '';
   let headline: string | undefined;
   const headerLines: string[] = [];
   for (const raw of lines.slice(titleIndex + 1, firstSection)) {
     const line = raw.trim();
-    if (!line) continue;
+    if (!line) {
+      continue;
+    }
     const bold = line.match(/^\*\*(.+?)\*\*$/);
     const text = clean(line);
     const headlineMatch = text.match(
       /^(?:LinkedIn Headline|Заголовок LinkedIn|Titular de LinkedIn):\s*(.+)$/i,
     );
-    if (bold && !role) role = clean(bold[1]);
-    else if (headlineMatch) headline = headlineMatch[1].trim();
-    else headerLines.push(text);
+    const boldRole = bold?.[1];
+    const headlineText = headlineMatch?.[1];
+    if (boldRole && !role) {
+      role = clean(boldRole);
+    } else if (headlineText) {
+      headline = headlineText.trim();
+    } else {
+      headerLines.push(text);
+    }
   }
-  if (!name || !role) throw new Error('CV header is missing a name or role.');
+  if (!name || !role) {
+    throw new Error('CV header is missing a name or role.');
+  }
   const sections: Section[] = [];
   let current: Section | undefined;
   let index = firstSection;
   while (index < lines.length) {
-    const trimmed = lines[index].trim();
+    const line = lines[index];
+    if (line === undefined) {
+      break;
+    }
+    const trimmed = line.trim();
     const heading = trimmed.match(/^(#{2,4})\s+(.+)$/);
-    if (heading?.[1].length === 2) {
-      const title = clean(heading[2]);
+    const headingHashes = heading?.[1];
+    const headingText = heading?.[2];
+    if (headingHashes && headingText && headingHashes.length === 2) {
+      const title = clean(headingText);
       const id = headingIds[norm(title)] ?? '';
-      if (!id) throw new Error(`Unsupported CV section: ${title}`);
-      if (sections.some((section) => section.id === id))
+      if (!id) {
+        throw new Error(`Unsupported CV section: ${title}`);
+      }
+      if (sections.some((section) => section.id === id)) {
         throw new Error(`Duplicate CV section: ${title}`);
+      }
       current = { id, title, nodes: [] };
       sections.push(current);
       index += 1;
@@ -154,11 +186,11 @@ function parseNodes(source: string): {
       index += 1;
       continue;
     }
-    if (heading) {
+    if (headingHashes && headingText) {
       current.nodes.push({
         kind: 'heading',
-        level: heading[1].length as 3 | 4,
-        text: clean(heading[2]),
+        level: headingHashes.length as 3 | 4,
+        text: clean(headingText),
       });
       index += 1;
       continue;
@@ -166,8 +198,12 @@ function parseNodes(source: string): {
     if (/^[-*+]\s+/.test(trimmed)) {
       const items: string[] = [];
       const itemLinks: Array<Array<{ label: string; url: string }>> = [];
-      while (index < lines.length && /^\s*[-*+]\s+/.test(lines[index])) {
-        const rawItem = lines[index].replace(/^\s*[-*+]\s+/, '');
+      while (index < lines.length) {
+        const listLine = lines[index];
+        if (listLine === undefined || !/^\s*[-*+]\s+/.test(listLine)) {
+          break;
+        }
+        const rawItem = listLine.replace(/^\s*[-*+]\s+/, '');
         items.push(clean(rawItem));
         itemLinks.push(linksIn(rawItem));
         index += 1;
@@ -182,8 +218,14 @@ function parseNodes(source: string): {
     const paragraph = [trimmed];
     index += 1;
     while (index < lines.length) {
-      const next = lines[index].trim();
-      if (!next || /^(#{2,4})\s+/.test(next) || /^[-*+]\s+/.test(next)) break;
+      const nextLine = lines[index];
+      if (nextLine === undefined) {
+        break;
+      }
+      const next = nextLine.trim();
+      if (!next || /^(#{2,4})\s+/.test(next) || /^[-*+]\s+/.test(next)) {
+        break;
+      }
       paragraph.push(next);
       index += 1;
     }
@@ -194,7 +236,9 @@ function parseNodes(source: string): {
 }
 function requireSection(sections: Section[], id: string): Section {
   const section = sections.find((item) => item.id === id);
-  if (!section) throw new Error(`CV is missing the ${id} section.`);
+  if (!section) {
+    throw new Error(`CV is missing the ${id} section.`);
+  }
   return section;
 }
 function textParts(value: string): string[] {
@@ -205,7 +249,9 @@ function textParts(value: string): string[] {
 }
 function dateRange(value: string): [string, string] {
   const match = value.match(/^(.+?)\s*[–—-]\s*(.+)$/);
-  return match ? [match[1].trim(), match[2].trim()] : [value.trim(), ''];
+  const start = match?.[1];
+  const end = match?.[2];
+  return start && end ? [start.trim(), end.trim()] : [value.trim(), ''];
 }
 function splitCompanyHeading(value: string): [string, string] {
   const i = value.lastIndexOf(' — ');
@@ -216,7 +262,8 @@ function parseMeta(
 ): Pick<CvExperience, 'employmentType' | 'start' | 'end' | 'location' | 'domain'> {
   const parts = textParts(value);
   const dateIndex = parts.findIndex((part) => /(?:19|20)\d{2}/.test(part));
-  const [start, end] = dateIndex >= 0 ? dateRange(parts[dateIndex]) : ['', ''];
+  const datePart = dateIndex >= 0 ? parts[dateIndex] : undefined;
+  const [start, end] = datePart ? dateRange(datePart) : ['', ''];
   const location =
     dateIndex > 1
       ? parts.slice(1, dateIndex).join(' · ')
@@ -230,8 +277,15 @@ function parseMeta(
 function parseRoleHeading(value: string, id: string): CvExperienceRole {
   const i = value.lastIndexOf(' · ');
   const before = i >= 0 ? value.slice(0, i).trim() : value;
-  const range = i >= 0 ? dateRange(value.slice(i + 3)) : ['', ''];
-  return { id, title: before, start: range[0], end: range[1], description: '', achievements: [] };
+  const [start, end] = i >= 0 ? dateRange(value.slice(i + 3)) : ['', ''];
+  return {
+    id,
+    title: before,
+    start: start ?? '',
+    end: end ?? '',
+    description: '',
+    achievements: [],
+  };
 }
 function parseExperience(section: Section): CvExperience[] {
   const companies: CvExperience[] = [];
@@ -239,7 +293,9 @@ function parseExperience(section: Section): CvExperience[] {
   let activeRole: CvExperienceRole | undefined;
   let looseAchievements: string[] = [];
   const addLooseDescription = (text: string) => {
-    if (!current) return;
+    if (!current) {
+      return;
+    }
     current.description = [current.description, text].filter(Boolean).join('\n\n');
   };
   for (const node of section.nodes) {
@@ -269,7 +325,9 @@ function parseExperience(section: Section): CvExperience[] {
       current.roles.push(activeRole);
       continue;
     }
-    if (!current) continue;
+    if (!current) {
+      continue;
+    }
     if (node.kind === 'paragraph') {
       if (
         /^(?:technologies|tecnologías|технологии|ai tools|herramientas de ia|ии-инструменты):/i.test(
@@ -293,12 +351,17 @@ function parseExperience(section: Section): CvExperience[] {
         activeRole = undefined;
         continue;
       }
-      if (activeRole)
+      if (activeRole) {
         activeRole.description = [activeRole.description, node.text].filter(Boolean).join('\n\n');
-      else addLooseDescription(node.text);
+      } else {
+        addLooseDescription(node.text);
+      }
     } else if (node.kind === 'list') {
-      if (activeRole) activeRole.achievements.push(...node.items);
-      else looseAchievements.push(...node.items);
+      if (activeRole) {
+        activeRole.achievements.push(...node.items);
+      } else {
+        looseAchievements.push(...node.items);
+      }
     }
   }
   for (const company of companies) {
@@ -312,12 +375,18 @@ function parseExperience(section: Section): CvExperience[] {
         achievements: looseAchievements,
       });
       company.description = '';
-    } else if (looseAchievements.length)
-      company.roles.at(-1)!.achievements.push(...looseAchievements);
-    if (company.roles.length === 1 && company.title && !company.roles[0].title)
-      company.roles[0].title = company.title;
+    } else if (looseAchievements.length) {
+      const lastRole = company.roles.at(-1);
+      lastRole?.achievements.push(...looseAchievements);
+    }
+    const [onlyRole] = company.roles;
+    if (company.roles.length === 1 && company.title && onlyRole && !onlyRole.title) {
+      onlyRole.title = company.title;
+    }
   }
-  if (!companies.length) throw new Error('Experience must contain at least one company.');
+  if (!companies.length) {
+    throw new Error('Experience must contain at least one company.');
+  }
   return companies;
 }
 function parseContacts(section: Section): CvContact[] {
@@ -359,23 +428,26 @@ function parseProjects(section: Section): CvProject[] {
       result.push(current);
       continue;
     }
-    if (!current) continue;
+    if (!current) {
+      continue;
+    }
     if (node.kind === 'paragraph') {
-      if (/^(?:technologies|tecnologías|технологии):/i.test(node.text))
+      if (/^(?:technologies|tecnologías|технологии):/i.test(node.text)) {
         current.technologies.push(
           ...node.text
             .slice(node.text.indexOf(':') + 1)
             .split(/,\s*/)
             .filter(Boolean),
         );
-      else if (/^(?:website|web|sitio web|сайт|products|продукты):/i.test(node.text))
+      } else if (/^(?:website|web|sitio web|сайт|products|продукты):/i.test(node.text)) {
         current.links.push(...node.links);
-      else {
+      } else {
         current.description = [current.description, node.text].filter(Boolean).join('\n\n');
         current.links.push(...node.links);
       }
-    } else if (node.kind === 'list')
+    } else if (node.kind === 'list') {
       current.description = [current.description, ...node.items].filter(Boolean).join('\n\n');
+    }
   }
   return result;
 }
@@ -454,7 +526,9 @@ function parseSkills(section: Section): { topSkills: string[]; skillGroups: CvSk
   for (const node of section.nodes) {
     const value =
       node.kind === 'list' ? node.items.join('\n') : node.kind === 'paragraph' ? node.text : '';
-    if (!value) continue;
+    if (!value) {
+      continue;
+    }
     if (/^(?:Top skills|Competencias principales|Ключевые навыки):/i.test(value)) {
       topSkills = value
         .slice(value.indexOf(':') + 1)
@@ -464,7 +538,9 @@ function parseSkills(section: Section): { topSkills: string[]; skillGroups: CvSk
     }
     for (const line of value.split('\n')) {
       const i = line.indexOf(':');
-      if (i < 1) continue;
+      if (i < 1) {
+        continue;
+      }
       skillGroups.push({
         id: `skill-group-${skillGroups.length + 1}`,
         category: line.slice(0, i).trim(),
@@ -508,10 +584,13 @@ function parseLocaleMarkdown(locale: Locale, source: string): CvLocaleProjection
   return projection;
 }
 function validateProjection(value: unknown): asserts value is CvLocaleProjection {
-  if (!value || typeof value !== 'object') throw new Error('CV content must be an object.');
+  if (!value || typeof value !== 'object') {
+    throw new Error('CV content must be an object.');
+  }
   const cv = value as CvLocaleProjection;
-  if (cv.schemaVersion !== 2 || !isLocale(cv.locale))
+  if (cv.schemaVersion !== 2 || !isLocale(cv.locale)) {
     throw new Error('Unsupported CV schema or language.');
+  }
   const arrayFields: Array<keyof CvLocaleProjection> = [
     'headerLines',
     'contacts',
@@ -524,20 +603,28 @@ function validateProjection(value: unknown): asserts value is CvLocaleProjection
     'topSkills',
     'skillGroups',
   ];
-  for (const key of arrayFields)
-    if (!Array.isArray(cv[key])) throw new Error(`CV ${key} must be a list.`);
-  if (!cv.name.trim() || !cv.role.trim()) throw new Error('CV name and role are required.');
+  for (const key of arrayFields) {
+    if (!Array.isArray(cv[key])) {
+      throw new Error(`CV ${key} must be a list.`);
+    }
+  }
+  if (!cv.name.trim() || !cv.role.trim()) {
+    throw new Error('CV name and role are required.');
+  }
   const checkText = (item: unknown, path: string, required = false): void => {
     if (
       typeof item !== 'string' ||
       (required && !item.trim()) ||
       item.length > 20_000 ||
       /<\/?[a-z][^>]*>/i.test(item)
-    )
+    ) {
       throw new Error(`${path} is invalid.`);
+    }
   };
   const checkArray = (items: unknown[], path: string) => {
-    if (items.length > 500) throw new Error(`${path} has too many entries.`);
+    if (items.length > 500) {
+      throw new Error(`${path} has too many entries.`);
+    }
     items.forEach((item, i) => checkText(item, `${path} ${i + 1}`));
   };
   checkText(cv.name, 'Name', true);
@@ -584,10 +671,11 @@ function shape(cv: CvLocaleProjection): string {
   });
 }
 function assertSameStructure(items: CvLocaleProjection[]): void {
-  if (new Set(items.map(shape)).size !== 1)
+  if (new Set(items.map(shape)).size !== 1) {
     throw new Error(
       'CV entities or list sizes differ between EN, RU and ES. Import all three locales together when changing structure.',
     );
+  }
 }
 function localized(cv: CvLocaleProjection): LocalizedCv {
   const { locale: _locale, schemaVersion: _version, ...content } = cv;
@@ -608,17 +696,20 @@ function project(document: CvDocument, locale: Locale): CvLocaleProjection {
   return { schemaVersion: 2, locale, ...document.locales[locale] };
 }
 function seedDirectory(): string {
-  if (process.env.CV_SEED_DIR) return resolve(process.env.CV_SEED_DIR);
+  if (process.env.CV_SEED_DIR) {
+    return resolve(process.env.CV_SEED_DIR);
+  }
   const candidates = [
     resolve(process.cwd(), 'cv'),
     resolve(process.cwd(), '../cv'),
     resolve(process.cwd(), '../../cv'),
   ];
   const found = candidates.find((candidate) => existsSync(resolve(candidate, 'V4_EN.md')));
-  if (!found)
+  if (!found) {
     throw new Error(
       'CV seed files are missing. Set CV_SEED_DIR to the directory containing V4_EN.md, V4_RU.md, and V4_ES.md.',
     );
+  }
   return found;
 }
 function readSeeds(): {
@@ -651,8 +742,9 @@ function ensureSeeded(): PublishedCv {
   if (row && row.schema_version === 2) {
     try {
       const content = JSON.parse(row.content_json) as CvDocument;
-      if (content.schemaVersion === 2 && content.locales)
+      if (content.schemaVersion === 2 && content.locales) {
         return { updatedAt: row.updated_at, revision: row.revision, content };
+      }
     } catch {
       /* reseed invalid data below */
     }
@@ -668,7 +760,9 @@ function ensureSeeded(): PublishedCv {
     const put =
       db.prepare(`INSERT INTO cv_sources(locale, source_markdown, updated_at, revision) VALUES(?, ?, ?, 1)
       ON CONFLICT(locale) DO UPDATE SET source_markdown = excluded.source_markdown, updated_at = excluded.updated_at, revision = cv_sources.revision + 1`);
-    for (const locale of locales) put.run(locale, sources[locale], now);
+    for (const locale of locales) {
+      put.run(locale, sources[locale], now);
+    }
   });
   seed();
   const seeded = db
@@ -680,12 +774,14 @@ export function getCvDocument(): PublishedCv {
   return ensureSeeded();
 }
 export function getPublishedCv(locale: Locale): CvLocaleProjection {
-  if (!isLocale(locale)) throw new Error('Unsupported CV locale.');
+  if (!isLocale(locale)) {
+    throw new Error('Unsupported CV locale.');
+  }
   return project(ensureSeeded().content, locale);
 }
 function compare(next: CvLocaleProjection, previous: CvLocaleProjection): ImportPreview {
   const structureChanged = shape(next) !== shape(previous);
-  if (structureChanged)
+  if (structureChanged) {
     return {
       ok: false,
       errors: [
@@ -694,6 +790,7 @@ function compare(next: CvLocaleProjection, previous: CvLocaleProjection): Import
       structureChanged,
       projection: next,
     };
+  }
   const keys = Object.keys(next) as Array<keyof CvLocaleProjection>;
   const changedBlockCount = keys.filter(
     (key) => JSON.stringify(next[key]) !== JSON.stringify(previous[key]),
@@ -702,7 +799,9 @@ function compare(next: CvLocaleProjection, previous: CvLocaleProjection): Import
 }
 export function previewCvImport(locale: Locale, markdown: string): ImportPreview {
   try {
-    if (!isLocale(locale)) throw new Error('Unsupported CV locale.');
+    if (!isLocale(locale)) {
+      throw new Error('Unsupported CV locale.');
+    }
     const projection = parseLocaleMarkdown(locale, markdown);
     return compare(projection, project(ensureSeeded().content, locale));
   } catch (error) {
@@ -718,8 +817,9 @@ export function previewCvEditorProjection(
   projection: CvLocaleProjection,
 ): ImportPreview {
   try {
-    if (!isLocale(locale) || projection.locale !== locale)
+    if (!isLocale(locale) || projection.locale !== locale) {
       throw new Error('Unsupported CV locale.');
+    }
     validateProjection(projection);
     return compare(projection, project(ensureSeeded().content, locale));
   } catch (error) {
@@ -770,8 +870,11 @@ function saveProjections(
     const put = db.prepare(
       `INSERT INTO cv_sources(locale, source_markdown, updated_at, revision) VALUES (?, ?, ?, 1) ON CONFLICT(locale) DO UPDATE SET source_markdown = excluded.source_markdown, updated_at = excluded.updated_at, revision = cv_sources.revision + 1`,
     );
-    for (const locale of locales)
-      if (sources[locale] !== undefined) put.run(locale, sources[locale], timestamp);
+    for (const locale of locales) {
+      if (sources[locale] !== undefined) {
+        put.run(locale, sources[locale], timestamp);
+      }
+    }
     const row = db.prepare("SELECT revision FROM cv_documents WHERE id = 'main'").get() as {
       revision: number;
     };
@@ -781,7 +884,9 @@ function saveProjections(
 }
 export function publishCvImport(locale: Locale, markdown: string, actorEmail: string): PublishedCv {
   const preview = previewCvImport(locale, markdown);
-  if (!preview.ok || !preview.projection) throw new Error(preview.errors.join(' '));
+  if (!preview.ok || !preview.projection) {
+    throw new Error(preview.errors.join(' '));
+  }
   const current = ensureSeeded().content;
   const projections = {
     en: project(current, 'en'),
@@ -798,7 +903,9 @@ export function publishCvEditorProjection(
   actorEmail: string,
 ): PublishedCv {
   const preview = previewCvEditorProjection(locale, projection);
-  if (!preview.ok || !preview.projection) throw new Error(preview.errors.join(' '));
+  if (!preview.ok || !preview.projection) {
+    throw new Error(preview.errors.join(' '));
+  }
   const current = ensureSeeded().content;
   const projections = {
     en: project(current, 'en'),
@@ -810,8 +917,9 @@ export function publishCvEditorProjection(
 }
 export function previewCvBatchImport(sources: Partial<Record<Locale, string>>): ImportPreview {
   try {
-    if (!locales.every((locale) => typeof sources[locale] === 'string'))
+    if (!locales.every((locale) => typeof sources[locale] === 'string')) {
       throw new Error('Upload EN, RU and ES Markdown files together.');
+    }
     const projections = Object.fromEntries(
       locales.map((locale) => [locale, parseLocaleMarkdown(locale, sources[locale] as string)]),
     ) as Record<Locale, CvLocaleProjection>;
@@ -844,7 +952,9 @@ export function publishCvBatchImport(
   actorEmail: string,
 ): PublishedCv {
   const preview = previewCvBatchImport(sources);
-  if (!preview.ok || !preview.projections) throw new Error(preview.errors.join(' '));
+  if (!preview.ok || !preview.projections) {
+    throw new Error(preview.errors.join(' '));
+  }
   return saveProjections(preview.projections, sources, actorEmail);
 }
 

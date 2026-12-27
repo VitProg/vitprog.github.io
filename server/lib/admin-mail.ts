@@ -14,10 +14,14 @@ export async function sendAdminOtpEmail(to: string, code: string): Promise<void>
 
   const host = process.env.SMTP_HOST;
   const from = process.env.MAIL_FROM;
-  if (!host || !from) throw new Error('SMTP is not configured');
+  if (!host || !from) {
+    throw new Error('SMTP is not configured');
+  }
 
   const port = Number.parseInt(process.env.SMTP_PORT ?? '587', 10);
-  if (!Number.isInteger(port) || port < 1 || port > 65_535) throw new Error('SMTP_PORT is invalid');
+  if (!Number.isInteger(port) || port < 1 || port > 65_535) {
+    throw new Error('SMTP_PORT is invalid');
+  }
 
   const user = process.env.SMTP_USER;
   const password = process.env.SMTP_PASSWORD;

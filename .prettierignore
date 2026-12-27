@@ -2,7 +2,7 @@ node_modules/
 .nuxt/
 .output/
 data/
-cv/
+/cv/
 astro-site/
 nuxt-site/
 web/

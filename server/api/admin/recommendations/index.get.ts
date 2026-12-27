@@ -4,6 +4,8 @@ import { webRequest } from '../../../lib/runtime';
 
 export default defineEventHandler((event) => {
   const authorized = authorizeRecommendationRequest(webRequest(event));
-  if (authorized instanceof Response) return authorized;
+  if (authorized instanceof Response) {
+    return authorized;
+  }
   return jsonResponse({ recommendations: listAllRecommendations() });
 });

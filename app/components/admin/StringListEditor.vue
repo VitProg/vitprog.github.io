@@ -15,7 +15,9 @@ const editValue = ref('');
 
 function addValue() {
   const value = draft.value.trim();
-  if (!value) return;
+  if (!value) {
+    return;
+  }
   emit('update:modelValue', [...props.modelValue, value]);
   draft.value = '';
 }
@@ -34,7 +36,9 @@ function startEditing(index: number) {
 
 function saveEdit() {
   const index = editingIndex.value;
-  if (index === null) return;
+  if (index === null) {
+    return;
+  }
   const value = editValue.value.trim();
   if (value) {
     const next = [...props.modelValue];

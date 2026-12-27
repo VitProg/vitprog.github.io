@@ -27,7 +27,9 @@ export class RecommendationValidationError extends Error {}
 let recommendationsSchemaReady = false;
 
 function ensureRecommendationsSchema(): void {
-  if (recommendationsSchemaReady) return;
+  if (recommendationsSchemaReady) {
+    return;
+  }
   initDatabase();
   getDb().exec(`
     CREATE TABLE IF NOT EXISTS recommendations (
@@ -45,7 +47,9 @@ function ensureRecommendationsSchema(): void {
 }
 
 function validDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
   const parsed = new Date(`${value}T00:00:00.000Z`);
   return !Number.isNaN(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value;
 }
@@ -77,20 +81,25 @@ export function normalizeRecommendation(input: RecommendationInput): Recommendat
   const authorRole = input.authorRole?.normalize('NFKC').trim() || null;
   const text = input.text.normalize('NFKC').trim();
   const date = input.date?.trim() || null;
-  if (!authorName || authorName.length > 140)
+  if (!authorName || authorName.length > 140) {
     throw new RecommendationValidationError('Author name must contain 1–140 characters.');
-  if (authorRole && authorRole.length > 240)
+  }
+  if (authorRole && authorRole.length > 240) {
     throw new RecommendationValidationError('Role and company must be 240 characters or fewer.');
-  if (!text || text.length > 15000)
+  }
+  if (!text || text.length > 15000) {
     throw new RecommendationValidationError(
       'Recommendation text must contain 1–15,000 characters.',
     );
-  if (!['en', 'ru', 'es'].includes(input.locale))
+  }
+  if (!['en', 'ru', 'es'].includes(input.locale)) {
     throw new RecommendationValidationError(
       'Choose English, Russian, or Spanish as the original language.',
     );
-  if (date && !validDate(date))
+  }
+  if (date && !validDate(date)) {
     throw new RecommendationValidationError('Date must be a real date in YYYY-MM-DD format.');
+  }
 
   return {
     authorName,
@@ -212,7 +221,9 @@ export function updateRecommendation(
       FROM recommendations WHERE id = ?`,
       )
       .get(id) as RecommendationRow | undefined;
-    if (!row) throw new RecommendationValidationError('Recommendation was not found.');
+    if (!row) {
+      throw new RecommendationValidationError('Recommendation was not found.');
+    }
     const previous = decodeRow(row);
     recordRevision(previous, id, actorEmail);
     const updatedAt = new Date().toISOString();
@@ -246,9 +257,13 @@ export function setRecommendationVisibility(
       FROM recommendations WHERE id = ?`,
       )
       .get(id) as RecommendationRow | undefined;
-    if (!row) throw new RecommendationValidationError('Recommendation was not found.');
+    if (!row) {
+      throw new RecommendationValidationError('Recommendation was not found.');
+    }
     const previous = decodeRow(row);
-    if (previous.visible === visible) return previous;
+    if (previous.visible === visible) {
+      return previous;
+    }
     recordRevision(previous, id, actorEmail);
     const updatedAt = new Date().toISOString();
     db.prepare(
@@ -277,7 +292,9 @@ export function deleteRecommendation(id: string, actorEmail: string): void {
       FROM recommendations WHERE id = ?`,
       )
       .get(id) as RecommendationRow | undefined;
-    if (!row) throw new RecommendationValidationError('Recommendation was not found.');
+    if (!row) {
+      throw new RecommendationValidationError('Recommendation was not found.');
+    }
     recordRevision(decodeRow(row), id, actorEmail);
     db.prepare('DELETE FROM recommendations WHERE id = ?').run(id);
   });
@@ -301,14 +318,18 @@ export function reorderRecommendations(ids: string[], actorEmail: string): Recom
     if (existing.length !== ids.length || existing.some((item) => !ids.includes(item.id))) {
       throw new RecommendationValidationError('Refresh the list before saving its order.');
     }
-    if (existing.every((item, index) => item.id === ids[index])) return existing;
+    if (existing.every((item, index) => item.id === ids[index])) {
+      return existing;
+    }
     const now = new Date().toISOString();
     const update = db.prepare(
       'UPDATE recommendations SET sort_order = ?, updated_at = ?, revision = revision + 1 WHERE id = ?',
     );
     ids.forEach((id, index) => {
       const current = existing.find((item) => item.id === id);
-      if (!current) throw new RecommendationValidationError('Recommendation was not found.');
+      if (!current) {
+        throw new RecommendationValidationError('Recommendation was not found.');
+      }
       const newOrder = index * 10;
       if (current.sortOrder !== newOrder) {
         recordRevision(current, id, actorEmail);

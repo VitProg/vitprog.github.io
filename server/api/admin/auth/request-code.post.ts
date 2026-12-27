@@ -10,16 +10,19 @@ import { webRequest } from '../../../lib/runtime';
 export default defineEventHandler(async (event) => {
   setHeader(event, 'Cache-Control', 'no-store');
   const request = webRequest(event);
-  if (!isTrustedOrigin(request))
+  if (!isTrustedOrigin(request)) {
     return Response.json(
       { ok: false, message: 'Request could not be completed.' },
       { status: 403 },
     );
+  }
   let email: string;
   try {
     const form = await request.formData();
     const value = form.get('email');
-    if (typeof value !== 'string') throw new Error('Missing email');
+    if (typeof value !== 'string') {
+      throw new Error('Missing email');
+    }
     email = value;
   } catch {
     return Response.json({ ok: false, message: 'Enter a valid email address.' }, { status: 400 });

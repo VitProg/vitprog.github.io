@@ -69,9 +69,12 @@ const activePortfolioSlug = computed(() => route.params.slug?.toString());
 const availableLocales = useState<Locale[]>('site.availableLocales', () => ['en', 'ru', 'es']);
 const languageHref = (code: Locale) => {
   const prefix = code === 'en' ? '' : `/${code}`;
-  if (!isPortfolio.value) return code === 'en' ? '/' : `/${code}/`;
-  if (activePortfolioSlug.value && availableLocales.value.includes(code))
+  if (!isPortfolio.value) {
+    return code === 'en' ? '/' : `/${code}/`;
+  }
+  if (activePortfolioSlug.value && availableLocales.value.includes(code)) {
     return `${prefix}/portfolio/${activePortfolioSlug.value}/`;
+  }
   return `${prefix}/portfolio/`;
 };
 const languageOptions: ReadonlyArray<{ code: Locale; name: string }> = [
@@ -124,7 +127,9 @@ function toggleMobileMenu(menu: 'language' | 'theme') {
 function closeMobileMenu(restoreFocus = false) {
   const menu = activeMobileMenu.value;
   activeMobileMenu.value = null;
-  if (restoreFocus && menu) void nextTick(() => triggerFor(menu)?.focus());
+  if (restoreFocus && menu) {
+    void nextTick(() => triggerFor(menu)?.focus());
+  }
 }
 
 function handlePickerTriggerKeydown(event: KeyboardEvent, menu: 'language' | 'theme') {
@@ -140,14 +145,20 @@ function handlePickerMenuKeydown(event: KeyboardEvent, menu: 'language' | 'theme
   );
   const currentIndex = items.indexOf(document.activeElement as HTMLButtonElement);
   let nextIndex = currentIndex;
-  if (event.key === 'ArrowDown') nextIndex = (currentIndex + 1) % items.length;
-  else if (event.key === 'ArrowUp') nextIndex = (currentIndex - 1 + items.length) % items.length;
-  else if (event.key === 'Home') nextIndex = 0;
-  else if (event.key === 'End') nextIndex = items.length - 1;
-  else if (event.key === 'Tab') {
+  if (event.key === 'ArrowDown') {
+    nextIndex = (currentIndex + 1) % items.length;
+  } else if (event.key === 'ArrowUp') {
+    nextIndex = (currentIndex - 1 + items.length) % items.length;
+  } else if (event.key === 'Home') {
+    nextIndex = 0;
+  } else if (event.key === 'End') {
+    nextIndex = items.length - 1;
+  } else if (event.key === 'Tab') {
     closeMobileMenu();
     return;
-  } else return;
+  } else {
+    return;
+  }
   event.preventDefault();
   items[nextIndex]?.focus();
 }
@@ -200,11 +211,15 @@ onMounted(() => {
   } catch {
     /* storage may be disabled */
   }
-  if (!['light', 'dark', 'auto'].includes(saved)) saved = 'auto';
+  if (!['light', 'dark', 'auto'].includes(saved)) {
+    saved = 'auto';
+  }
   setTheme(saved);
   const media = window.matchMedia('(prefers-color-scheme: dark)');
   media.addEventListener?.('change', () => {
-    if (themeMode.value === 'auto') setTheme('auto');
+    if (themeMode.value === 'auto') {
+      setTheme('auto');
+    }
   });
 });
 onBeforeUnmount(() => {
@@ -259,7 +274,7 @@ onBeforeUnmount(() => {
               @keydown="handlePickerTriggerKeydown($event, 'language')"
             >
               <span>{{ locale.toUpperCase() }}</span>
-              <span class="picker-chevron" aria-hidden="true"></span>
+              <span class="picker-chevron" aria-hidden="true" />
             </button>
             <div
               v-show="activeMobileMenu === 'language'"
@@ -314,7 +329,7 @@ onBeforeUnmount(() => {
                   </svg>
                 </i>
               </span>
-              <span class="picker-chevron" aria-hidden="true"></span>
+              <span class="picker-chevron" aria-hidden="true" />
             </button>
             <div
               v-show="activeMobileMenu === 'theme'"

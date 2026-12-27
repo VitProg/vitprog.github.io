@@ -40,7 +40,9 @@ function secret(name: string, developmentValue: string): string {
     }
     return configured;
   }
-  if (process.env.NODE_ENV === 'production') throw new Error(`${name} must be configured`);
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(`${name} must be configured`);
+  }
   return developmentValue;
 }
 
@@ -64,7 +66,9 @@ function sessionHash(token: string): string {
 
 export function initAdminAuth(): void {
   allowedEmail();
-  if (authTablesReady) return;
+  if (authTablesReady) {
+    return;
+  }
   initDatabase();
   const db = getDb();
   db.exec(`
@@ -117,7 +121,9 @@ function takeRateLimit(key: string, now: number, maxAttempts: number, windowMs: 
     .get(hashedKey) as
     { windowStartedAt: number; attempts: number; blockedUntil: number } | undefined;
 
-  if (row?.blockedUntil && row.blockedUntil > now) return false;
+  if (row?.blockedUntil && row.blockedUntil > now) {
+    return false;
+  }
   if (!row || now - row.windowStartedAt >= windowMs) {
     db.prepare(
       `INSERT INTO login_rate_limits(key_hash, window_started_at, attempts, blocked_until)
@@ -146,7 +152,9 @@ export function createOtpChallenge(
 ): { result: OtpRequestResult; code?: string } {
   initAdminAuth();
   const email = normalizedEmail(rawEmail);
-  if (!isValidEmail(email) || allowedEmail() !== email) return { result: 'not-allowed' };
+  if (!isValidEmail(email) || allowedEmail() !== email) {
+    return { result: 'not-allowed' };
+  }
 
   const now = Date.now();
   const db = getDb();
@@ -227,8 +235,9 @@ export function verifyOtpAndCreateSession(
       .get(email) as
       { id: string; codeHash: string; expiresAt: number; attempts: number } | undefined;
     if (!challenge || challenge.expiresAt <= now || challenge.attempts >= MAX_OTP_ATTEMPTS) {
-      if (challenge)
+      if (challenge) {
         db.prepare('UPDATE otp_challenges SET consumed_at = ? WHERE id = ?').run(now, challenge.id);
+      }
       return { ok: false, reason: 'invalid' };
     }
 
@@ -262,7 +271,9 @@ export function getAdminIdentity(request: Request): AdminIdentity | null {
     .map((part) => part.trim())
     .find((part) => part.startsWith(`${SESSION_COOKIE}=`))
     ?.slice(SESSION_COOKIE.length + 1);
-  if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+  if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
+    return null;
+  }
   const now = Date.now();
   const row = getDb()
     .prepare(
@@ -297,9 +308,13 @@ export function sessionCookie(token: string, maxAgeSeconds = SESSION_TTL_MS / 10
 
 export function isTrustedOrigin(request: Request): boolean {
   const origin = request.headers.get('origin');
-  if (!origin) return false;
+  if (!origin) {
+    return false;
+  }
   const configuredOrigin = process.env.SITE_ORIGIN;
-  if (!configuredOrigin && process.env.NODE_ENV === 'production') return false;
+  if (!configuredOrigin && process.env.NODE_ENV === 'production') {
+    return false;
+  }
   const trusted = configuredOrigin ?? new URL(request.url).origin;
   try {
     return new URL(origin).origin === new URL(trusted).origin;

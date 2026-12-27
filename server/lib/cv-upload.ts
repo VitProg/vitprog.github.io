@@ -7,14 +7,18 @@ export async function readCvFormData(request: Request): Promise<FormData> {
   if (Number.isFinite(declaredLength) && declaredLength > MAX_FORM_BYTES) {
     throw new Error('The upload is too large. Keep the combined request under 3 MiB.');
   }
-  if (!request.body) throw new Error('The upload request is empty.');
+  if (!request.body) {
+    throw new Error('The upload request is empty.');
+  }
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
   try {
     while (true) {
       const { done, value } = await reader.read();
-      if (done) break;
+      if (done) {
+        break;
+      }
       total += value.byteLength;
       if (total > MAX_FORM_BYTES) {
         await reader.cancel();
@@ -45,12 +49,18 @@ export type CvUpload =
   | { kind: 'batch'; sources: Record<Locale, string> };
 
 async function readMarkdownFile(value: FormDataEntryValue | null, label: string): Promise<string> {
-  if (!(value instanceof File)) throw new Error(`Choose a Markdown file for ${label}.`);
-  if (!/\.md$/i.test(value.name))
+  if (!(value instanceof File)) {
+    throw new Error(`Choose a Markdown file for ${label}.`);
+  }
+  if (!/\.md$/i.test(value.name)) {
     throw new Error(`${label.toUpperCase()} upload must use a .md file.`);
-  if (value.size === 0) throw new Error(`${label.toUpperCase()} Markdown file is empty.`);
-  if (value.size > MAX_FILE_BYTES)
+  }
+  if (value.size === 0) {
+    throw new Error(`${label.toUpperCase()} Markdown file is empty.`);
+  }
+  if (value.size > MAX_FILE_BYTES) {
     throw new Error(`${label.toUpperCase()} Markdown file exceeds 1 MiB.`);
+  }
   return value.text();
 }
 
@@ -65,7 +75,9 @@ export async function readCvUpload(form: FormData): Promise<CvUpload> {
   }
 
   const localeValue = form.get('locale');
-  if (!isLocale(localeValue)) throw new Error('Choose EN, RU, or ES.');
+  if (!isLocale(localeValue)) {
+    throw new Error('Choose EN, RU, or ES.');
+  }
   return {
     kind: 'single',
     locale: localeValue,

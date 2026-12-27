@@ -14,14 +14,18 @@ let cacheBytes = 0;
 
 function remove(key: string): void {
   const entry = cache.get(key);
-  if (!entry) return;
+  if (!entry) {
+    return;
+  }
   cache.delete(key);
   cacheBytes -= entry.bytes;
 }
 
 function pruneExpired(now: number): void {
   for (const [key, entry] of cache) {
-    if (entry.expiresAt <= now) remove(key);
+    if (entry.expiresAt <= now) {
+      remove(key);
+    }
   }
 }
 
@@ -43,7 +47,9 @@ export function getCachedPublished<T>(key: string, loader: () => T): T {
   }
 
   const value = loader();
-  if (value === null || value === undefined) return value;
+  if (value === null || value === undefined) {
+    return value;
+  }
 
   let bytes: number;
   try {
@@ -51,11 +57,15 @@ export function getCachedPublished<T>(key: string, loader: () => T): T {
   } catch {
     return value;
   }
-  if (bytes > MAX_ENTRY_BYTES) return value;
+  if (bytes > MAX_ENTRY_BYTES) {
+    return value;
+  }
 
   while (cache.size >= MAX_ENTRIES || cacheBytes + bytes > MAX_TOTAL_BYTES) {
     const oldest = cache.keys().next().value as string | undefined;
-    if (!oldest) break;
+    if (!oldest) {
+      break;
+    }
     remove(oldest);
   }
 
@@ -67,6 +77,8 @@ export function getCachedPublished<T>(key: string, loader: () => T): T {
 /** Evict one published payload or every key under a cache namespace prefix. */
 export function invalidatePublishedCache(prefix: string): void {
   for (const key of cache.keys()) {
-    if (key === prefix || key.startsWith(prefix)) remove(key);
+    if (key === prefix || key.startsWith(prefix)) {
+      remove(key);
+    }
   }
 }

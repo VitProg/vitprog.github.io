@@ -16,13 +16,16 @@ const { data: response, error } = await useFetch<{ pages: PortfolioPageSummary[]
   '/api/public/portfolio',
   { query: { locale: props.locale } },
 );
-if (error.value)
+if (error.value) {
   throw createError({ statusCode: 503, statusMessage: 'Portfolio is temporarily unavailable' });
+}
 const pages = computed(() => response.value?.pages ?? []);
 const canonical = `https://vikbite.eu${path}`;
 const available = ['en', 'ru', 'es'] as const;
 const langState = useState<Locale[]>('site.availableLocales', () => ['en', 'ru', 'es']);
-if (import.meta.server) langState.value = [...available];
+if (import.meta.server) {
+  langState.value = [...available];
+}
 useResponseHeader('Cache-Control').value = 'no-cache';
 useSeoMeta({
   title: `${label.value} — Viktor Zhokhov`,

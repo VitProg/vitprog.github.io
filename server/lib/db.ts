@@ -9,13 +9,19 @@ const globalDatabase = globalThis as typeof globalThis & {
 };
 
 function databasePath(): string {
-  if (process.env.DATABASE_PATH) return resolve(process.env.DATABASE_PATH);
-  if (process.env.NODE_ENV === 'production') return '/data/vikbite.sqlite';
+  if (process.env.DATABASE_PATH) {
+    return resolve(process.env.DATABASE_PATH);
+  }
+  if (process.env.NODE_ENV === 'production') {
+    return '/data/vikbite.sqlite';
+  }
   return resolve(process.cwd(), 'data/vikbite.sqlite');
 }
 
 export function getDb(): SiteDatabase {
-  if (globalDatabase.__vikbiteDatabase) return globalDatabase.__vikbiteDatabase;
+  if (globalDatabase.__vikbiteDatabase) {
+    return globalDatabase.__vikbiteDatabase;
+  }
 
   const filePath = databasePath();
   mkdirSync(dirname(filePath), { recursive: true });

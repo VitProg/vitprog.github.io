@@ -13,26 +13,34 @@ import { isLocale } from './cv';
 
 const MAX_SOURCE_BYTES = 1024 * 1024;
 function record(value: unknown, label: string): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value))
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error(`${label} must be an object.`);
+  }
   return value as Record<string, unknown>;
 }
 function text(value: unknown, label: string, required = false): string {
-  if (typeof value !== 'string') throw new Error(`${label} must be text.`);
+  if (typeof value !== 'string') {
+    throw new Error(`${label} must be text.`);
+  }
   const result = value.replace(/\r\n?/g, '\n').trim();
-  if (required && !result) throw new Error(`${label} cannot be empty.`);
-  if (result.length > 20_000 || /<\/?[a-z][^>]*>/i.test(result))
+  if (required && !result) {
+    throw new Error(`${label} cannot be empty.`);
+  }
+  if (result.length > 20_000 || /<\/?[a-z][^>]*>/i.test(result)) {
     throw new Error(`${label} is invalid or too long.`);
+  }
   return result;
 }
 function id(value: unknown, label: string): string {
-  if (typeof value !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,119}$/i.test(value))
+  if (typeof value !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,119}$/i.test(value)) {
     throw new Error(`${label} has an invalid ID.`);
+  }
   return value;
 }
 function list(value: unknown, label: string): unknown[] {
-  if (!Array.isArray(value) || value.length > 500)
+  if (!Array.isArray(value) || value.length > 500) {
     throw new Error(`${label} must be a list with no more than 500 entries.`);
+  }
   return value;
 }
 function strings(value: unknown, label: string): string[] {
@@ -42,10 +50,14 @@ function strings(value: unknown, label: string): string[] {
 }
 function url(value: unknown, label: string): string {
   const result = text(value, label);
-  if (!result) return '';
+  if (!result) {
+    return '';
+  }
   try {
     const parsed = new URL(result);
-    if (!['http:', 'https:', 'mailto:'].includes(parsed.protocol)) throw new Error();
+    if (!['http:', 'https:', 'mailto:'].includes(parsed.protocol)) {
+      throw new Error();
+    }
   } catch {
     throw new Error(`${label} must be an HTTP, HTTPS, or mailto URL.`);
   }
@@ -53,8 +65,9 @@ function url(value: unknown, label: string): string {
 }
 function validateProjection(locale: Locale, value: unknown): CvLocaleProjection {
   const input = record(value, 'CV projection');
-  if (input.locale !== locale || input.schemaVersion !== 2)
+  if (input.locale !== locale || input.schemaVersion !== 2) {
     throw new Error('CV locale or schema version does not match.');
+  }
   const contacts = list(input.contacts, 'Contacts').map((raw, i): CvContact => {
     const x = record(raw, `Contact ${i + 1}`);
     return {
@@ -185,7 +198,7 @@ function roleHeading(role: CvExperienceRole): string {
   return `${escapeText(role.title)}${fmtDate(role.start, role.end) ? ` · ${fmtDate(role.start, role.end)}` : ''}`;
 }
 function labels(locale: Locale) {
-  if (locale === 'ru')
+  if (locale === 'ru') {
     return {
       contact: 'Контакты',
       about: 'О себе',
@@ -202,7 +215,8 @@ function labels(locale: Locale) {
       verify: 'Проверить сертификат',
       topSkills: 'Ключевые навыки',
     };
-  if (locale === 'es')
+  }
+  if (locale === 'es') {
     return {
       contact: 'Contacto',
       about: 'Sobre mí',
@@ -219,6 +233,7 @@ function labels(locale: Locale) {
       verify: 'Verificar certificado',
       topSkills: 'Competencias principales',
     };
+  }
   return {
     contact: 'Contact',
     about: 'About',
@@ -239,7 +254,9 @@ function labels(locale: Locale) {
 function serialize(projection: CvLocaleProjection): string {
   const l = labels(projection.locale);
   const out = [`# ${escapeText(projection.name)}`, `**${escapeText(projection.role)}**`];
-  if (projection.headline) out.push('', `**${l.headline}:** ${escapeText(projection.headline)}`);
+  if (projection.headline) {
+    out.push('', `**${l.headline}:** ${escapeText(projection.headline)}`);
+  }
   out.push(...projection.headerLines.map(escapeText));
   out.push(
     '',
@@ -250,27 +267,42 @@ function serialize(projection: CvLocaleProjection): string {
     ),
   );
   out.push('', `## ${l.about}`);
-  for (const paragraph of projection.about) out.push('', escapeText(paragraph));
+  for (const paragraph of projection.about) {
+    out.push('', escapeText(paragraph));
+  }
   out.push('', `## ${l.experience}`);
   for (const job of projection.experience) {
     out.push('', `### ${escapeText(job.company)}${job.title ? ` — ${escapeText(job.title)}` : ''}`);
     const meta = [job.employmentType, fmtDate(job.start, job.end), job.location, job.domain]
       .filter(Boolean)
       .join(' · ');
-    if (meta) out.push('', escapeText(meta));
+    if (meta) {
+      out.push('', escapeText(meta));
+    }
+    const [onlyRole] = job.roles;
     const oneRoleIsBase =
       job.roles.length === 1 &&
-      job.roles[0].title === job.title &&
-      job.roles[0].start === job.start &&
-      job.roles[0].end === job.end;
+      onlyRole !== undefined &&
+      onlyRole.title === job.title &&
+      onlyRole.start === job.start &&
+      onlyRole.end === job.end;
     for (const role of job.roles) {
-      if (!oneRoleIsBase) out.push('', `#### ${roleHeading(role)}`);
-      if (role.description) out.push('', escapeText(role.description));
-      if (role.achievements.length) out.push(...linesOfStrings(role.achievements));
+      if (!oneRoleIsBase) {
+        out.push('', `#### ${roleHeading(role)}`);
+      }
+      if (role.description) {
+        out.push('', escapeText(role.description));
+      }
+      if (role.achievements.length) {
+        out.push(...linesOfStrings(role.achievements));
+      }
     }
-    if (job.description) out.push('', escapeText(job.description));
-    if (job.technologies.length)
+    if (job.description) {
+      out.push('', escapeText(job.description));
+    }
+    if (job.technologies.length) {
       out.push('', `${l.technologies}: ${job.technologies.map(escapeText).join(', ')}`);
+    }
   }
   out.push('', `## ${l.projects}`);
   for (const project of projection.projects) {
@@ -278,18 +310,23 @@ function serialize(projection: CvLocaleProjection): string {
       '',
       `### ${escapeText(project.title)}${project.tagline ? ` — ${escapeText(project.tagline)}` : ''}`,
     );
-    if (project.description) out.push('', escapeText(project.description));
-    if (project.technologies.length)
+    if (project.description) {
+      out.push('', escapeText(project.description));
+    }
+    if (project.technologies.length) {
       out.push('', `${l.technologies}: ${project.technologies.map(escapeText).join(', ')}`);
-    for (const link of project.links)
+    }
+    for (const link of project.links) {
       out.push('', `${l.website}: [${escapeText(link.label)}](${link.url})`);
+    }
   }
   out.push('', `## ${l.education}`);
-  for (const item of projection.education)
+  for (const item of projection.education) {
     out.push(
       '',
       `- ${[item.institution, item.program, item.details, fmtDate(item.start, item.end)].filter(Boolean).map(escapeText).join(' · ')}`,
     );
+  }
   out.push('', `## ${l.certifications}`);
   for (const item of projection.certifications) {
     const fields = [
@@ -301,7 +338,9 @@ function serialize(projection: CvLocaleProjection): string {
     ]
       .filter(Boolean)
       .map(escapeText);
-    if (item.verificationUrl) fields.push(`[${l.verify}](${item.verificationUrl})`);
+    if (item.verificationUrl) {
+      fields.push(`[${l.verify}](${item.verificationUrl})`);
+    }
     out.push(`- ${fields.join(' · ')}`);
   }
   out.push(
@@ -326,8 +365,9 @@ function serialize(projection: CvLocaleProjection): string {
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim()}\n`;
-  if (Buffer.byteLength(markdown, 'utf8') > MAX_SOURCE_BYTES)
+  if (Buffer.byteLength(markdown, 'utf8') > MAX_SOURCE_BYTES) {
     throw new Error('CV content exceeds the 1 MiB limit.');
+  }
   return markdown;
 }
 /** Validate the semantic editor payload and render its canonical Markdown source. */
@@ -335,7 +375,9 @@ export function cvProjectionToMarkdown(
   localeValue: unknown,
   projectionValue: unknown,
 ): { locale: Locale; projection: CvLocaleProjection; markdown: string } {
-  if (!isLocale(localeValue)) throw new Error('Unsupported CV locale.');
+  if (!isLocale(localeValue)) {
+    throw new Error('Unsupported CV locale.');
+  }
   const projection = validateProjection(localeValue, projectionValue);
   return { locale: localeValue, projection, markdown: serialize(projection) };
 }

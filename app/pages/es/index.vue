@@ -4,8 +4,9 @@ const locale: Locale = 'es';
 const { data: cv, error } = await useFetch<CvLocaleProjection>('/api/public/cv', {
   query: { locale },
 });
-if (error.value || !cv.value)
+if (error.value || !cv.value) {
   throw createError({ statusCode: 404, statusMessage: 'El CV no está disponible' });
+}
 const description = (
   cv.value.about[0] || `${cv.value.role}. ${cv.value.headerLines.join(' · ')}`
 ).slice(0, 300);

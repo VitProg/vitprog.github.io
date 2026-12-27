@@ -9,7 +9,9 @@ import { invalidatePublishedCache } from '../../../lib/published-cache';
 
 export default defineEventHandler((event) => {
   const authorized = authorizeRecommendationRequest(webRequest(event), true);
-  if (authorized instanceof Response) return authorized;
+  if (authorized instanceof Response) {
+    return authorized;
+  }
   try {
     deleteRecommendation(getRouterParam(event, 'id') ?? '', authorized.email);
     invalidatePublishedCache('published:recommendations');

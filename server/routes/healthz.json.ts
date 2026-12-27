@@ -8,8 +8,9 @@ export default defineEventHandler((event) => {
       !cv.content.locales.en?.name ||
       !cv.content.locales.ru?.name ||
       !cv.content.locales.es?.name
-    )
+    ) {
       throw new Error('CV is unavailable.');
+    }
     setHeader(event, 'Cache-Control', 'no-store');
     return { status: 'ok' };
   } catch {

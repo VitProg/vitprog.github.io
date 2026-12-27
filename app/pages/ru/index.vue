@@ -4,8 +4,9 @@ const locale: Locale = 'ru';
 const { data: cv, error } = await useFetch<CvLocaleProjection>('/api/public/cv', {
   query: { locale },
 });
-if (error.value || !cv.value)
+if (error.value || !cv.value) {
   throw createError({ statusCode: 404, statusMessage: 'Резюме недоступно' });
+}
 const description = (
   cv.value.about[0] || `${cv.value.role}. ${cv.value.headerLines.join(' · ')}`
 ).slice(0, 300);

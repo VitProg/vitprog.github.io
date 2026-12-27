@@ -86,7 +86,9 @@ export const useAdminRecommendationsStore = defineStore('admin-recommendations',
       }
     },
     async mutate(item: AdminRecommendation, method: 'PATCH' | 'DELETE') {
-      if (method === 'DELETE' && !window.confirm('Delete this recommendation?')) return;
+      if (method === 'DELETE' && !window.confirm('Delete this recommendation?')) {
+        return;
+      }
       this.busy = true;
       try {
         await $fetch(`/api/admin/recommendations/${item.id}`, {
@@ -102,9 +104,17 @@ export const useAdminRecommendationsStore = defineStore('admin-recommendations',
     },
     async move(index: number, direction: -1 | 1) {
       const target = index + direction;
-      if (target < 0 || target >= this.items.length) return;
+      if (target < 0 || target >= this.items.length) {
+        return;
+      }
       const reordered = [...this.items];
-      [reordered[index], reordered[target]] = [reordered[target], reordered[index]];
+      const sourceItem = reordered[index];
+      const targetItem = reordered[target];
+      if (!sourceItem || !targetItem) {
+        return;
+      }
+      reordered[index] = targetItem;
+      reordered[target] = sourceItem;
       this.busy = true;
       try {
         const result = await $fetch<{ recommendations: AdminRecommendation[] }>(

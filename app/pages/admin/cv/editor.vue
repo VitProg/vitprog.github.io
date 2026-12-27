@@ -40,8 +40,12 @@ const { locale, projection, baseRevision, previewId, busy, status, version, dirt
 const allowLeave = ref(false);
 
 function setLocale(next: string) {
-  if (!locales.includes(next as Locale)) return;
-  if (dirty.value && !window.confirm('Discard your unsaved edits and switch language?')) return;
+  if (!locales.includes(next as Locale)) {
+    return;
+  }
+  if (dirty.value && !window.confirm('Discard your unsaved edits and switch language?')) {
+    return;
+  }
   window.location.assign(`/admin/cv/editor?locale=${next}`);
 }
 
@@ -136,7 +140,9 @@ async function preview() {
 }
 
 async function publish() {
-  if (!previewId.value || !window.confirm('Publish this CV update now?')) return;
+  if (!previewId.value || !window.confirm('Publish this CV update now?')) {
+    return;
+  }
   busy.value = true;
   status.value = 'Publishing…';
 
@@ -165,8 +171,9 @@ onBeforeRouteLeave(() => {
     !allowLeave.value &&
     dirty.value &&
     !window.confirm('Leave without publishing your unsaved edits?')
-  )
+  ) {
     return false;
+  }
   editor.clear();
 });
 </script>
@@ -193,8 +200,8 @@ onBeforeRouteLeave(() => {
     </header>
 
     <p class="editor-hint">
-      Edit entries and add or remove items directly below. Use the three-language Markdown
-      importer to reorder entries or update the same structure across locales.
+      Edit entries and add or remove items directly below. Use the three-language Markdown importer
+      to reorder entries or update the same structure across locales.
     </p>
 
     <section class="admin-card editor-section">

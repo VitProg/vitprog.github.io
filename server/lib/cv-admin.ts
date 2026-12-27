@@ -95,7 +95,9 @@ export function consumeCvImportPreview(
   currentRevision: number,
 ): boolean {
   initCvAdminTables();
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return false;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) {
+    return false;
+  }
   const result = getDb()
     .prepare(
       `UPDATE cv_import_previews SET consumed_at = ?
@@ -124,7 +126,9 @@ export function storeCvPreview(
 
 export function getCvPreview(id: string, actorEmail: string): StoredCvPreview | null {
   initCvAdminTables();
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) {
+    return null;
+  }
   const now = Date.now();
   const row = getDb()
     .prepare(
@@ -156,15 +160,18 @@ export function listCvRevisions(limit = 20): CvRevisionSummary[] {
 }
 
 export function restoreCvRevision(revisionId: string, actorEmail: string): void {
-  if (!/^[0-9a-f-]{36}$/i.test(revisionId)) throw new Error('Revision was not found.');
+  if (!/^[0-9a-f-]{36}$/i.test(revisionId)) {
+    throw new Error('Revision was not found.');
+  }
   const row = getDb()
     .prepare(
       `SELECT source_markdown AS sourceMarkdown
     FROM content_revisions WHERE id = ? AND entity_type = 'cv' AND entity_id = 'main'`,
     )
     .get(revisionId) as { sourceMarkdown: string | null } | undefined;
-  if (!row?.sourceMarkdown)
+  if (!row?.sourceMarkdown) {
     throw new Error('Revision does not contain restorable Markdown sources.');
+  }
 
   let sources: Partial<Record<Locale, string>>;
   try {

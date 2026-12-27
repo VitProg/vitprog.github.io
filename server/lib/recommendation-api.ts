@@ -12,24 +12,32 @@ export function authorizeRecommendationRequest(
   mutation = false,
 ): AdminIdentity | Response {
   const identity = getAdminIdentity(request);
-  if (!identity) return jsonResponse({ error: 'Sign in required.' }, 401);
-  if (mutation && !isTrustedOrigin(request))
+  if (!identity) {
+    return jsonResponse({ error: 'Sign in required.' }, 401);
+  }
+  if (mutation && !isTrustedOrigin(request)) {
     return jsonResponse({ error: 'Request origin was rejected.' }, 403);
+  }
   return identity;
 }
 
 export async function readJsonObject(request: Request): Promise<Record<string, unknown>> {
   const headerLength = Number(request.headers.get('content-length') ?? 0);
-  if (headerLength > MAX_JSON_BYTES)
+  if (headerLength > MAX_JSON_BYTES) {
     throw new RecommendationValidationError('Request is too large.');
-  if (!request.body) throw new RecommendationValidationError('Request body is required.');
+  }
+  if (!request.body) {
+    throw new RecommendationValidationError('Request body is required.');
+  }
 
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
   while (true) {
     const { done, value } = await reader.read();
-    if (done) break;
+    if (done) {
+      break;
+    }
     total += value.byteLength;
     if (total > MAX_JSON_BYTES) {
       await reader.cancel();
@@ -81,7 +89,8 @@ export function recommendationInputFrom(value: Record<string, unknown>) {
 }
 
 export function errorResponse(error: unknown): Response {
-  if (error instanceof RecommendationValidationError)
+  if (error instanceof RecommendationValidationError) {
     return jsonResponse({ error: error.message }, 400);
+  }
   return jsonResponse({ error: 'Could not save this recommendation.' }, 500);
 }

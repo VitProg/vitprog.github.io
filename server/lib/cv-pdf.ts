@@ -21,7 +21,9 @@ function fonts(): [string, string] {
   ];
 
   for (const [regular, bold] of candidates) {
-    if (regular && bold && existsSync(regular) && existsSync(bold)) return [regular, bold];
+    if (regular && bold && existsSync(regular) && existsSync(bold)) {
+      return [regular, bold];
+    }
   }
 
   throw new Error('Configure CV_PDF_FONT and CV_PDF_FONT_BOLD or install DejaVu Sans.');
@@ -94,7 +96,9 @@ function renderCv(cv: CvLocaleProjection): Promise<Buffer> {
   const labels = sectionLabels(cv.locale);
 
   function keepTogether(height: number) {
-    if (doc.y > margin && doc.y + height > doc.page.height - margin) doc.addPage();
+    if (doc.y > margin && doc.y + height > doc.page.height - margin) {
+      doc.addPage();
+    }
   }
 
   function text(
@@ -106,7 +110,9 @@ function renderCv(cv: CvLocaleProjection): Promise<Buffer> {
     indent = 0,
     link?: string,
   ) {
-    if (!value) return;
+    if (!value) {
+      return;
+    }
     doc.font(weight).fontSize(size).fillColor(color);
     const options = { width: width - indent, lineGap: 2, ...(link ? { link } : {}) };
     keepTogether(doc.heightOfString(value, options));
@@ -130,8 +136,12 @@ function renderCv(cv: CvLocaleProjection): Promise<Buffer> {
 
   text(cv.name, 28, ink, 'Bold', 3);
   text(cv.role, 14, accent, 'Bold', 8);
-  if (cv.headline) text(cv.headline, 10, ink, 'Regular', 5);
-  for (const line of cv.headerLines) text(line, 9.5, muted);
+  if (cv.headline) {
+    text(cv.headline, 10, ink, 'Regular', 5);
+  }
+  for (const line of cv.headerLines) {
+    text(line, 9.5, muted);
+  }
 
   heading(labels.contact);
   for (const contact of cv.contacts) {
@@ -141,7 +151,9 @@ function renderCv(cv: CvLocaleProjection): Promise<Buffer> {
   }
 
   heading(labels.about);
-  for (const paragraph of cv.about) text(paragraph);
+  for (const paragraph of cv.about) {
+    text(paragraph);
+  }
 
   heading(labels.experience);
   for (const job of cv.experience) {
@@ -151,8 +163,12 @@ function renderCv(cv: CvLocaleProjection): Promise<Buffer> {
     const meta = [job.employmentType, dateRange(job.start, job.end), job.location, job.domain]
       .filter(Boolean)
       .join(' · ');
-    if (meta) text(meta, 9, muted, 'Regular', 4);
-    if (job.description) text(job.description);
+    if (meta) {
+      text(meta, 9, muted, 'Regular', 4);
+    }
+    if (job.description) {
+      text(job.description);
+    }
 
     for (const role of job.roles) {
       const roleTitle = [role.title, dateRange(role.start, role.end)].filter(Boolean).join(' · ');
@@ -161,9 +177,15 @@ function renderCv(cv: CvLocaleProjection): Promise<Buffer> {
         role.title === job.title &&
         role.start === job.start &&
         role.end === job.end;
-      if (roleTitle && !isCompanyTitle) text(roleTitle, 10.5, ink, 'Bold', 3, 6);
-      if (role.description) text(role.description, 10, ink, 'Regular', 4, isCompanyTitle ? 0 : 6);
-      for (const achievement of role.achievements) bullet(achievement);
+      if (roleTitle && !isCompanyTitle) {
+        text(roleTitle, 10.5, ink, 'Bold', 3, 6);
+      }
+      if (role.description) {
+        text(role.description, 10, ink, 'Regular', 4, isCompanyTitle ? 0 : 6);
+      }
+      for (const achievement of role.achievements) {
+        bullet(achievement);
+      }
     }
 
     if (job.technologies.length) {
@@ -175,12 +197,15 @@ function renderCv(cv: CvLocaleProjection): Promise<Buffer> {
     heading(labels.projects);
     for (const project of cv.projects) {
       text([project.title, project.tagline].filter(Boolean).join(' — '), 11, ink, 'Bold', 3);
-      if (project.description) text(project.description);
+      if (project.description) {
+        text(project.description);
+      }
       if (project.technologies.length) {
         text(`${labels.technologies}: ${project.technologies.join(', ')}`, 9, muted, 'Regular', 3);
       }
-      for (const link of project.links)
+      for (const link of project.links) {
         text(link.label || link.url, 9, accent, 'Regular', 2, 0, link.url);
+      }
     }
   }
 
@@ -188,10 +213,15 @@ function renderCv(cv: CvLocaleProjection): Promise<Buffer> {
     heading(labels.education);
     for (const item of cv.education) {
       text(item.institution, 10.5, ink, 'Bold', 2);
-      if (item.program) text(item.program);
-      if (dateRange(item.start, item.end))
+      if (item.program) {
+        text(item.program);
+      }
+      if (dateRange(item.start, item.end)) {
         text(dateRange(item.start, item.end), 9, muted, 'Regular', 2);
-      if (item.details) text(item.details);
+      }
+      if (item.details) {
+        text(item.details);
+      }
     }
   }
 
@@ -202,9 +232,12 @@ function renderCv(cv: CvLocaleProjection): Promise<Buffer> {
       const metadata = [item.provider, item.workload, item.issued, item.credentialId]
         .filter(Boolean)
         .join(' · ');
-      if (metadata) text(metadata, 9, muted, 'Regular', 2);
-      if (item.verificationUrl)
+      if (metadata) {
+        text(metadata, 9, muted, 'Regular', 2);
+      }
+      if (item.verificationUrl) {
         text(labels.verify, 9, accent, 'Regular', 3, 0, item.verificationUrl);
+      }
     }
   }
 
@@ -217,8 +250,9 @@ function renderCv(cv: CvLocaleProjection): Promise<Buffer> {
 
   if (cv.skillGroups.length || cv.topSkills.length) {
     heading(labels.skills);
-    if (cv.topSkills.length)
+    if (cv.topSkills.length) {
       text(`${labels.topSkills}: ${cv.topSkills.join(' · ')}`, 10, ink, 'Bold');
+    }
     for (const group of cv.skillGroups) {
       text(`${group.category}: ${group.skills.join(', ')}`);
     }
@@ -245,12 +279,16 @@ function renderCv(cv: CvLocaleProjection): Promise<Buffer> {
 export function getCvPdf(locale: Locale): Promise<Buffer> {
   const { revision } = getCvDocument();
   const previous = cache.get(locale);
-  if (previous?.revision === revision) return previous.bytes;
+  if (previous?.revision === revision) {
+    return previous.bytes;
+  }
 
   const bytes = renderCv(getPublishedCv(locale));
   cache.set(locale, { revision, bytes });
   void bytes.catch(() => {
-    if (cache.get(locale)?.bytes === bytes) cache.delete(locale);
+    if (cache.get(locale)?.bytes === bytes) {
+      cache.delete(locale);
+    }
   });
   return bytes;
 }

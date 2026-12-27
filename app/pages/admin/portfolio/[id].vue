@@ -12,8 +12,12 @@ const { data, refresh } = await useAsyncData(`admin-portfolio-${id}`, () =>
 );
 const page = computed(() => data.value?.page);
 const initialContent = () => {
-  if (!page.value) return null;
-  if (page.value.locales.en || page.value.locales.ru || page.value.locales.es) return page.value;
+  if (!page.value) {
+    return null;
+  }
+  if (page.value.locales.en || page.value.locales.ru || page.value.locales.es) {
+    return page.value;
+  }
   return {
     ...page.value,
     locales: {
@@ -53,7 +57,9 @@ const json = ref('');
 watch(
   page,
   () => {
-    if (!json.value) json.value = JSON.stringify(initialContent(), null, 2);
+    if (!json.value) {
+      json.value = JSON.stringify(initialContent(), null, 2);
+    }
   },
   { immediate: true },
 );
@@ -94,7 +100,9 @@ async function uploadAsset(event: Event) {
   }
 }
 async function restore(revisionId: string) {
-  if (!window.confirm('Restore this portfolio revision?')) return;
+  if (!window.confirm('Restore this portfolio revision?')) {
+    return;
+  }
   busy.value = true;
   status.value = 'Restoring…';
   try {
@@ -112,7 +120,9 @@ async function restore(revisionId: string) {
   }
 }
 async function removePage() {
-  if (!window.confirm('Delete this project page?')) return;
+  if (!window.confirm('Delete this project page?')) {
+    return;
+  }
   busy.value = true;
   try {
     const payload = new FormData();
@@ -140,7 +150,7 @@ async function removePage() {
     <p class="meta">
       <span
         >Stable slug: <strong>{{ page?.slug }}</strong></span
-      ><span>Revision {{ page?.revision }}</span
+      ><span>Saved versions: {{ data?.revisions.length ?? 0 }}</span
       ><span>{{ page?.published ? 'Published' : 'Draft' }}</span>
     </p>
     <p v-if="status" class="status" role="status">{{ status }}</p>

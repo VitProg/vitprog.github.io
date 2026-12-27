@@ -10,7 +10,9 @@ export default defineEventHandler((event) => {
   const paths = new Set(['/', '/ru/', '/es/', '/portfolio/', '/recommendations/']);
   for (const route of listPublishedPortfolioRoutes()) {
     paths.add(route.path);
-    if (route.locale !== 'en') paths.add(`/${route.locale}/portfolio/`);
+    if (route.locale !== 'en') {
+      paths.add(`/${route.locale}/portfolio/`);
+    }
   }
   const entries = [...paths].map(
     (path) => `<url><loc>${escapeXml(new URL(path, origin).href)}</loc></url>`,

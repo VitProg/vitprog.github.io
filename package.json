@@ -15,7 +15,8 @@
     "format": "prettier --write \"app/**/*.{vue,ts,css}\" \"server/**/*.ts\" \"*.{ts,mjs,json}\"",
     "format:check": "prettier --check \"app/**/*.{vue,ts,css}\" \"server/**/*.ts\" \"*.{ts,mjs,json}\"",
     "lint": "nuxt prepare && eslint app server nuxt.config.ts eslint.config.mjs stylelint.config.mjs",
-    "lint:css": "stylelint \"app/**/*.{css,vue}\""
+    "lint:css": "stylelint \"app/**/*.{css,vue}\"",
+    "typecheck": "nuxt typecheck"
   },
   "dependencies": {
     "@pinia/nuxt": "^1.0.4",
@@ -26,7 +27,7 @@
     "pdfkit": "^0.17.2",
     "pinia": "^4.1.1",
     "vue": "^3.5.48",
-    "vue-router": "^4.6.5"
+    "vue-router": "^5.5.3"
   },
   "devDependencies": {
     "@nuxt/eslint": "^1.17.0",
@@ -39,6 +40,7 @@
     "prettier": "^3.10.3",
     "stylelint": "^18.3.0",
     "stylelint-config-standard": "^41.1.0",
-    "typescript": "~5.9.3"
+    "typescript": "~5.9.3",
+    "vue-tsc": "^3.4.5"
   }
 }

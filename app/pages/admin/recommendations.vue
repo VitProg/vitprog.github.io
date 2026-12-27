@@ -6,6 +6,10 @@ useSeoMeta({ title: 'Recommendations · Admin · Vikbite', robots: 'noindex, nof
 const store = useAdminRecommendationsStore();
 const { items, form, editing, busy, message } = storeToRefs(store);
 await store.load();
+function editRecommendation(item: Parameters<typeof store.startEdit>[0]) {
+  store.startEdit(item);
+  document.querySelector('form')?.scrollIntoView({ behavior: 'smooth' });
+}
 function save(event: Event) {
   event.preventDefault();
   void store.save();
@@ -74,14 +78,7 @@ function save(event: Event) {
           <button :disabled="busy || index === 0" @click="store.move(index, -1)">Move up</button
           ><button :disabled="busy || index === items.length - 1" @click="store.move(index, 1)">
             Move down</button
-          ><button
-            :disabled="busy"
-            @click="
-              store.startEdit(item);
-              document.querySelector('form')?.scrollIntoView({ behavior: 'smooth' });
-            "
-          >
-            Edit</button
+          ><button :disabled="busy" @click="editRecommendation(item)">Edit</button
           ><button :disabled="busy" @click="store.mutate(item, 'PATCH')">
             {{ item.visible ? 'Hide' : 'Show' }}</button
           ><button :disabled="busy" @click="store.mutate(item, 'DELETE')">Delete</button>

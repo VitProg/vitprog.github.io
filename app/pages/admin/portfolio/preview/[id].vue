@@ -12,8 +12,9 @@ const requestFetch = useRequestFetch();
 const { data, error } = await useAsyncData(`admin-portfolio-preview-${id}`, () =>
   requestFetch<AdminPortfolioPageResponse>(`/api/admin/portfolio/${encodeURIComponent(id)}`),
 );
-if (error.value)
+if (error.value) {
   throw createError({ statusCode: 404, statusMessage: 'Portfolio preview not found' });
+}
 useSeoMeta({ title: `Portfolio preview · Vikbite`, robots: 'noindex, nofollow' });
 </script>
 <template>

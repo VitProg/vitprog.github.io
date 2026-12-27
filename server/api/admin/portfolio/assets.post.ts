@@ -8,16 +8,22 @@ import { webRequest } from '../../../lib/runtime';
 export default defineEventHandler(async (event) => {
   setHeader(event, 'Cache-Control', 'no-store');
   const request = webRequest(event);
-  if (!isTrustedOrigin(request))
+  if (!isTrustedOrigin(request)) {
     return Response.json({ ok: false, message: 'Forbidden.' }, { status: 403 });
+  }
   const identity = getAdminIdentity(request);
-  if (!identity) return Response.json({ ok: false, message: 'Sign in again.' }, { status: 401 });
+  if (!identity) {
+    return Response.json({ ok: false, message: 'Sign in again.' }, { status: 401 });
+  }
   try {
     const form = await request.formData();
     const file = form.get('image');
-    if (!(file instanceof File)) throw new Error('Choose an image to upload.');
-    if (file.size < 16 || file.size > portfolioImageMaxBytes)
+    if (!(file instanceof File)) {
+      throw new Error('Choose an image to upload.');
+    }
+    if (file.size < 16 || file.size > portfolioImageMaxBytes) {
       throw new Error('Images must be at most 8 MiB.');
+    }
     const bytes = Buffer.from(await file.arrayBuffer());
     const image = validatePortfolioImage(bytes);
     const id = randomUUID();

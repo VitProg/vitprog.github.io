@@ -6,10 +6,13 @@ export default defineNuxtPlugin((nuxtApp) => {
       !import.meta.client ||
       !('IntersectionObserver' in window) ||
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    )
+    ) {
       return;
+    }
     const elements = document.querySelectorAll<HTMLElement>('#main .reveal');
-    if (!elements.length) return;
+    if (!elements.length) {
+      return;
+    }
     observer = new IntersectionObserver((entries) => {
       for (const entry of entries) {
         const element = entry.target as HTMLElement;
@@ -24,5 +27,7 @@ export default defineNuxtPlugin((nuxtApp) => {
     elements.forEach((element) => observer?.observe(element));
   };
   nuxtApp.hook('page:finish', setupReveals);
-  if (import.meta.client) nuxtApp.hook('app:mounted', setupReveals);
+  if (import.meta.client) {
+    nuxtApp.hook('app:mounted', setupReveals);
+  }
 });

@@ -3,11 +3,12 @@ import type { Recommendation } from '~/types/content';
 const { data: recommendations, error } = await useFetch<Recommendation[]>(
   '/api/public/recommendations',
 );
-if (error.value)
+if (error.value) {
   throw createError({
     statusCode: 503,
     statusMessage: 'Recommendations are temporarily unavailable',
   });
+}
 const items = computed(() => recommendations.value ?? []);
 const canonical = 'https://vikbite.eu/recommendations/';
 useSeoMeta({

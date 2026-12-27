@@ -12,7 +12,9 @@ import { invalidatePublishedCache } from '../../../lib/published-cache';
 export default defineEventHandler(async (event) => {
   const request = webRequest(event);
   const authorized = authorizeRecommendationRequest(request, true);
-  if (authorized instanceof Response) return authorized;
+  if (authorized instanceof Response) {
+    return authorized;
+  }
   try {
     const body = await readJsonObject(request);
     const recommendation = updateRecommendation(

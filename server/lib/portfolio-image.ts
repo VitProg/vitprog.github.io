@@ -33,15 +33,27 @@ function jpegDimensions(bytes: Buffer): { width: number; height: number } {
       offset += 1;
       continue;
     }
-    while (bytes[offset] === 0xff) offset += 1;
+    while (bytes[offset] === 0xff) {
+      offset += 1;
+    }
     const marker = bytes[offset++];
-    if (marker === undefined || marker === 0xd9 || marker === 0xda) break;
-    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
-    if (offset + 2 > bytes.length) break;
+    if (marker === undefined || marker === 0xd9 || marker === 0xda) {
+      break;
+    }
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+      continue;
+    }
+    if (offset + 2 > bytes.length) {
+      break;
+    }
     const length = bytes.readUInt16BE(offset);
-    if (length < 2 || offset + length > bytes.length) break;
+    if (length < 2 || offset + length > bytes.length) {
+      break;
+    }
     if (sof.has(marker)) {
-      if (length < 7) break;
+      if (length < 7) {
+        break;
+      }
       return dimensions(bytes.readUInt16BE(offset + 5), bytes.readUInt16BE(offset + 3));
     }
     offset += length;
@@ -55,15 +67,17 @@ function webpDimensions(bytes: Buffer): { width: number; height: number } {
     const name = bytes.toString('ascii', offset, offset + 4);
     const length = bytes.readUInt32LE(offset + 4);
     const start = offset + 8;
-    if (start + length > bytes.length) break;
+    if (start + length > bytes.length) {
+      break;
+    }
     if (name === 'VP8X' && length >= 10) {
       return dimensions(1 + bytes.readUIntLE(start + 4, 3), 1 + bytes.readUIntLE(start + 7, 3));
     }
     if (name === 'VP8L' && length >= 5 && bytes[start] === 0x2f) {
-      const b1 = bytes[start + 1];
-      const b2 = bytes[start + 2];
-      const b3 = bytes[start + 3];
-      const b4 = bytes[start + 4];
+      const b1 = bytes.readUInt8(start + 1);
+      const b2 = bytes.readUInt8(start + 2);
+      const b3 = bytes.readUInt8(start + 3);
+      const b4 = bytes.readUInt8(start + 4);
       const width = 1 + b1 + ((b2 & 0x3f) << 8);
       const height = 1 + ((b2 >> 6) & 0x03) + (b3 << 2) + ((b4 & 0x0f) << 10);
       return dimensions(width, height);
@@ -86,14 +100,16 @@ function webpDimensions(bytes: Buffer): { width: number; height: number } {
 }
 
 export function validatePortfolioImage(bytes: Buffer): ValidatedPortfolioImage {
-  if (bytes.length < 16 || bytes.length > MAX_FILE_BYTES)
+  if (bytes.length < 16 || bytes.length > MAX_FILE_BYTES) {
     throw new Error('Images must be between 16 bytes and 8 MiB.');
+  }
   let mimeType: ValidatedPortfolioImage['mimeType'];
   let size: { width: number; height: number };
   if (bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) {
     mimeType = 'image/png';
-    if (bytes.toString('ascii', 12, 16) !== 'IHDR' || bytes.length < 24)
+    if (bytes.toString('ascii', 12, 16) !== 'IHDR' || bytes.length < 24) {
       throw new Error('PNG header is invalid.');
+    }
     size = dimensions(bytes.readUInt32BE(16), bytes.readUInt32BE(20));
   } else if (
     bytes[0] === 0xff &&
