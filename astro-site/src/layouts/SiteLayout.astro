@@ -1,0 +1,130 @@
+---
+import '../styles/global.css';
+import AdminHeader from '../components/admin/AdminHeader.astro';
+
+interface Props {
+  title: string;
+  description: string;
+  locale: 'en' | 'ru' | 'es';
+  canonical: string;
+  ogImage?: string;
+  noindex?: boolean;
+  darkOnly?: boolean;
+  languageLinks?: Partial<Record<'en' | 'ru' | 'es', string>>;
+  portfolio?: boolean;
+  admin?: { email: string; active: 'home' | 'cv' | 'recommendations' | 'portfolio' };
+}
+
+const defaultLanguageUrls = {
+  en: '/',
+  ru: '/ru/',
+  es: '/es/',
+};
+const { title, description, locale, canonical, ogImage = '/assets/portrait.jpg', noindex = false, darkOnly = false, languageLinks = defaultLanguageUrls, portfolio = false, admin } = Astro.props;
+const labels = {
+  en: { skip: 'Skip to content', about: 'About', experience: 'Experience', projects: 'Projects', skills: 'Skills', contact: 'Contact', theme: 'Theme', light: 'Light', dark: 'Dark', system: 'System' },
+  ru: { skip: 'Перейти к содержимому', about: 'Обо мне', experience: 'Опыт', projects: 'Проекты', skills: 'Навыки', contact: 'Контакты', theme: 'Тема', light: 'Светлая', dark: 'Тёмная', system: 'Системная' },
+  es: { skip: 'Saltar al contenido', about: 'Perfil', experience: 'Experiencia', projects: 'Proyectos', skills: 'Habilidades', contact: 'Contacto', theme: 'Tema', light: 'Claro', dark: 'Oscuro', system: 'Sistema' },
+}[locale];
+const cvHome = defaultLanguageUrls[locale];
+const cvSection = (id: string) => Astro.url.pathname === cvHome ? `#${id}` : `${cvHome}#${id}`;
+const navItems = [
+  { href: cvSection('about'), label: labels.about },
+  { href: cvSection('experience'), label: labels.experience },
+  { href: cvSection('projects'), label: labels.projects },
+  { href: `${cvHome}portfolio/`, label: locale === 'ru' ? 'Портфолио' : locale === 'es' ? 'Portafolio' : 'Portfolio' },
+  { href: cvSection('skills'), label: labels.skills },
+  { href: cvSection('contact'), label: labels.contact },
+];
+const availableLanguageLinks = Object.entries(languageLinks) as Array<['en' | 'ru' | 'es', string]>;
+const headerLanguageLinks = (['en', 'ru', 'es'] as const).map((code) => ({
+  code,
+  href: languageLinks[code] ?? `${defaultLanguageUrls[code]}${portfolio ? 'portfolio/' : ''}`,
+}));
+---
+<!doctype html>
+<html lang={locale} data-theme={darkOnly ? 'dark' : undefined}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#10272d" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex,nofollow" />}
+    <link rel="canonical" href={canonical} />
+    {availableLanguageLinks.map(([code, href]) => <link rel="alternate" hreflang={code} href={new URL(href, Astro.site)} />)}
+    {languageLinks.en && <link rel="alternate" hreflang="x-default" href={new URL(languageLinks.en, Astro.site)} />}
+    <meta property="og:type" content="profile" />
+    <meta property="og:site_name" content="Viktor Zhokhov" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={new URL(ogImage, Astro.site).href} />
+    <link rel="icon" type="image/svg+xml" href="/assets/mark.svg" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    {!darkOnly && <script is:inline>
+      (() => {
+        let mode = 'auto';
+        try { mode = localStorage.getItem('vz-theme') || 'auto'; } catch {}
+        if (!['light', 'dark', 'auto'].includes(mode)) mode = 'auto';
+        const root = document.documentElement;
+        root.dataset.mode = mode;
+        root.dataset.theme = mode === 'auto'
+          ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+          : mode;
+      })();
+    </script>}
+  </head>
+  <body>
+    <a class="skip" href="#main">{labels.skip}</a>
+    {admin ? <AdminHeader email={admin.email} active={admin.active} /> : <header class="top">
+      <div class="top-inner">
+        <a class="brand" href={cvHome}>
+          <img class="mark" src="/assets/mark.svg" alt="" width="35" height="35" /><span>Viktor Zhokhov</span>
+        </a>
+        <nav aria-label={locale === 'ru' ? 'Основная навигация' : locale === 'es' ? 'Navegación principal' : 'Main navigation'}>
+          {navItems.map(({ href, label }) => <a href={href}>{label}</a>)}
+        </nav>
+        <div class="settings">
+          <div class="langs" aria-label="Language">
+            {headerLanguageLinks.map(({ code, href }) => <a href={href} aria-current={locale === code ? 'page' : undefined}>{code.toUpperCase()}</a>)}
+          </div>
+          {!darkOnly && <label class="select-control theme-control">
+            <span class="control-icon theme-icons" aria-hidden="true">
+              <i data-icon="light"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/></svg></i>
+              <i data-icon="dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 15.5A9 9 0 0 1 8.5 4 9 9 0 1 0 20 15.5Z"/></svg></i>
+              <i data-icon="auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg></i>
+            </span>
+            <span class="sr-only">{labels.theme}</span>
+            <select id="theme" aria-label={labels.theme}>
+              <option value="light">{labels.light}</option>
+              <option value="dark">{labels.dark}</option>
+              <option value="auto" selected>{labels.system}</option>
+            </select>
+            <span class="chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m7 10 5 5 5-5"/></svg></span>
+          </label>}
+        </div>
+      </div>
+    </header>}
+    <slot />
+    <footer>Viktor Zhokhov · Professional portfolio</footer>
+    {!darkOnly && <script is:inline>
+      const theme = document.getElementById('theme');
+      const root = document.documentElement;
+      const media = matchMedia('(prefers-color-scheme: dark)');
+      const applyTheme = (mode) => {
+        root.dataset.mode = mode;
+        root.dataset.theme = mode === 'auto' ? (media.matches ? 'dark' : 'light') : mode;
+        if (theme) theme.value = mode;
+      };
+      try { applyTheme(localStorage.getItem('vz-theme') || 'auto'); } catch { applyTheme('auto'); }
+      theme?.addEventListener('change', () => {
+        applyTheme(theme.value);
+        try { localStorage.setItem('vz-theme', theme.value); } catch {}
+      });
+      media.addEventListener?.('change', () => {
+        if (root.dataset.mode === 'auto') applyTheme('auto');
+      });
+    </script>}
+  </body>
+</html>

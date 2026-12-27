@@ -1,0 +1,53 @@
+---
+import type { PortfolioBlock as Block } from '@/lib/portfolio';
+import InlineText from './InlineText.astro';
+import PortfolioMarkdown from './PortfolioMarkdown.astro';
+
+interface Props { block: Block; preview?: boolean }
+const { block, preview = false } = Astro.props;
+const assetUrl = (id: string) => `/portfolio-assets/${encodeURIComponent(id)}${preview ? '?preview=1' : ''}`;
+---
+{block.type === 'hero' ? (
+  <section class="portfolio-hero-block">
+    <div class="portfolio-hero-copy">
+      <p class="portfolio-eyebrow">{block.role}</p>
+      <h1>{block.title}</h1>
+      <p class="portfolio-summary"><InlineText text={block.summary} /></p>
+    </div>
+    {block.assetId && <img class="portfolio-hero-image" src={assetUrl(block.assetId)} alt={block.alt ?? ''} width="1440" height="960" fetchpriority="high" />}
+  </section>
+) : block.type === 'richText' ? (
+  <section class="portfolio-richtext">
+    {block.heading && <h2>{block.heading}</h2>}
+    <PortfolioMarkdown source={block.text} />
+  </section>
+) : block.type === 'gallery' ? (
+  <section class="portfolio-section">
+    {block.heading && <h2>{block.heading}</h2>}
+    <div class="portfolio-gallery">
+      {block.images.map((image, index) => <figure>
+        <img src={assetUrl(image.assetId)} alt={image.alt} width="1440" height="960" loading={index === 0 ? 'eager' : 'lazy'} decoding="async" />
+        {image.caption && <figcaption>{image.caption}</figcaption>}
+      </figure>)}
+    </div>
+  </section>
+) : block.type === 'featureList' ? (
+  <section class="portfolio-section">
+    {block.heading && <h2>{block.heading}</h2>}
+    <div class="portfolio-cards">{block.items.map((item, index) => <article class="portfolio-card"><span class="portfolio-number">{String(index + 1).padStart(2, '0')}</span><h3>{item.title}</h3>{item.description && <p><InlineText text={item.description} /></p>}</article>)}</div>
+  </section>
+) : block.type === 'steps' ? (
+  <section class="portfolio-section">
+    {block.heading && <h2>{block.heading}</h2>}
+    <ol class="portfolio-steps">{block.items.map((item) => <li><div><h3>{item.title}</h3>{item.description && <p><InlineText text={item.description} /></p>}</div></li>)}</ol>
+  </section>
+) : block.type === 'quote' ? (
+  <figure class="portfolio-quote"><blockquote><InlineText text={block.text} /></blockquote>{block.attribution && <figcaption>{block.attribution}</figcaption>}</figure>
+) : block.type === 'metrics' ? (
+  <section class="portfolio-section">
+    {block.heading && <h2>{block.heading}</h2>}
+    <dl class="portfolio-metrics">{block.items.map((item) => <div><dt>{item.value}</dt><dd>{item.label}</dd>{item.detail && <p>{item.detail}</p>}</div>)}</dl>
+  </section>
+) : (
+  <section class="portfolio-cta"><div><h2>{block.heading}</h2><p><InlineText text={block.text} /></p></div><a class="primary" href={block.url} target={block.url.startsWith('https://') ? '_blank' : undefined} rel={block.url.startsWith('https://') ? 'noopener noreferrer' : undefined}>{block.linkLabel} <span aria-hidden="true">↗</span></a></section>
+)}

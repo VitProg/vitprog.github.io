@@ -1,0 +1,69 @@
+---
+import { getAdminIdentity } from '../../lib/admin-auth';
+import { getDb } from '../../lib/db';
+import { getCvDocument, type Locale } from '../../lib/cv';
+import AdminHeader from '../../components/admin/AdminHeader.astro';
+
+export const prerender = false;
+Astro.response.headers.set('Cache-Control', 'no-store');
+
+const identity = getAdminIdentity(Astro.request);
+if (!identity) return Astro.redirect('/admin/login', 303);
+const cv = getCvDocument();
+const sources = getDb().prepare('SELECT locale, updated_at AS updatedAt, revision FROM cv_sources ORDER BY locale').all() as
+  Array<{ locale: Locale; updatedAt: string; revision: number }>;
+const sourceByLocale = new Map(sources.map((source) => [source.locale, source]));
+const locales: Locale[] = ['en', 'ru', 'es'];
+---
+
+<!doctype html>
+<html lang="en" style="color-scheme: dark;">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Admin · Vikbite</title>
+    <style>
+      :root { color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, sans-serif; color: #e7f0eb; background: #10171c; }
+      * { box-sizing: border-box; }
+      body { margin: 0; }
+      button { min-height: 42px; padding: 0 16px; border: 1px solid #52676b; border-radius: 8px; background: #1b272d; color: inherit; font: inherit; cursor: pointer; }
+      button:focus-visible, a:focus-visible { outline: 3px solid #3b82f6; outline-offset: 3px; }
+      main { width: min(100% - 40px, 1060px); margin: 56px auto; }
+      h1 { margin: 0 0 8px; font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -.04em; }
+      .muted { color: #aabcb5; }
+      section { margin-top: 36px; padding: 28px; border: 1px solid #33444a; border-radius: 14px; background: #1b272d; }
+      li { margin: 12px 0; }
+      h2 { margin-top: 0; font-size: 1.25rem; }
+      .status { padding: 14px 16px; border-radius: 8px; background: #10171c; }
+      @media (max-width: 560px) { main { margin-top: 36px; } section { padding: 22px; } }
+    </style>
+  </head>
+  <body>
+    <AdminHeader email={identity.email} active="home" />
+    <main>
+      <h1>Content admin</h1>
+      <p class="muted">Signed in as {identity.email}</p>
+      <section>
+        <h2>CV</h2>
+        <p class="status">Published document revision {cv.revision} · Updated {cv.updatedAt}</p>
+        <p><a href="/admin/cv">Open CV editor: upload Markdown, preview, publish and restore revisions</a></p>
+        <ul>
+          {locales.map((locale) => {
+            const source = sourceByLocale.get(locale);
+            const href = locale === 'en' ? '/' : `/${locale}/`;
+            return <li>
+              <a href={href}>{locale.toUpperCase()} public CV</a>
+              <span class="muted"> — source revision {source?.revision ?? 'not imported'}, updated {source?.updatedAt ?? 'not available'}</span>
+            </li>;
+          })}
+        </ul>
+      </section>
+      <section>
+        <h2>Portfolio and recommendations</h2>
+        <p><a href="/admin/portfolio/">Manage portfolio</a></p>
+        <p><a href="/admin/recommendations/">Manage recommendations</a></p>
+      </section>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,7 @@
+---
+import PortfolioIndexView from '@/components/PortfolioIndexView.astro';
+import { listPortfolioPages } from '@/lib/portfolio';
+export const prerender = false;
+const pages = listPortfolioPages('en');
+---
+<PortfolioIndexView locale="en" pages={pages} />

@@ -1,0 +1,30 @@
+---
+import type { Locale } from '@/lib/cv';
+import { listPortfolioPages, type PortfolioPageSummary } from '@/lib/portfolio';
+import SiteLayout from '@/layouts/SiteLayout.astro';
+import '../styles/portfolio.css';
+
+interface Props { locale: Locale; pages: PortfolioPageSummary[] }
+const { locale, pages } = Astro.props;
+Astro.response.headers.set('Cache-Control', 'no-cache');
+if (Astro.cache.enabled) Astro.cache.set({ maxAge: 60 * 60 * 24 * 30, tags: ['portfolio:index'] });
+const prefix = locale === 'en' ? '' : `/${locale}`;
+const path = `${prefix}/portfolio/`;
+const label = locale === 'ru' ? 'Портфолио' : locale === 'es' ? 'Portafolio' : 'Portfolio';
+const description = locale === 'ru' ? 'Избранные проекты и продуктовая инженерная работа Виктора Жохова.' : locale === 'es' ? 'Proyectos seleccionados e ingeniería de producto de Viktor Zhokhov.' : 'Selected projects and product engineering work by Viktor Zhokhov.';
+const languageLinks = Object.fromEntries((['en', 'ru', 'es'] as Locale[])
+  .filter((code) => listPortfolioPages(code).length > 0)
+  .map((code) => [code, `${code === 'en' ? '' : `/${code}`}/portfolio/`])) as Partial<Record<Locale, string>>;
+---
+<SiteLayout title={`${label} — Viktor Zhokhov`} description={description} locale={locale} canonical={new URL(path, Astro.site).href} languageLinks={languageLinks} portfolio noindex={pages.length === 0}>
+  <main id="main" class="portfolio-index">
+    <header class="portfolio-index-heading"><p class="portfolio-eyebrow">Viktor Zhokhov</p><h1>{label}</h1><p>{description}</p></header>
+    {pages.length ? <div class="portfolio-index-grid">{pages.map((page, index) => <article class="portfolio-index-card">
+      <span class="portfolio-number">{String(index + 1).padStart(2, '0')}</span>
+      <h2><a href={`${path}${page.slug}/`}>{page.title}</a></h2>
+      <p class="portfolio-index-role">{page.role}</p>
+      <p>{page.description}</p>
+      <a class="portfolio-read-more" href={`${path}${page.slug}/`}>{locale === 'ru' ? 'О проекте' : locale === 'es' ? 'Ver proyecto' : 'View project'} <span aria-hidden="true">↗</span></a>
+    </article>)}</div> : <p class="portfolio-empty">{locale === 'ru' ? 'Проекты скоро появятся.' : locale === 'es' ? 'Próximamente habrá proyectos.' : 'Projects will be added soon.'}</p>}
+  </main>
+</SiteLayout>

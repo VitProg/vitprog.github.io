@@ -1,0 +1,75 @@
+name: Deploy vikbite.eu (Astro SSR)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: vikbite-eu-ssr-deploy
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Build, publish and deploy Astro SSR
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      IMAGE: ghcr.io/vitprog/vitprog.github.io
+      COMMIT_SHA: ${{ github.sha }}
+    steps:
+      - name: Check out the selected revision
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Sign in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and publish immutable image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: astro-site/Dockerfile
+          push: true
+          tags: ghcr.io/vitprog/vitprog.github.io:sha-${{ github.sha }}
+
+      - name: Configure the restricted SSH key
+        env:
+          VIKBITE_SSH_PRIVATE_KEY: ${{ secrets.VIKBITE_SSH_PRIVATE_KEY }}
+        run: |
+          test -n "$VIKBITE_SSH_PRIVATE_KEY"
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$VIKBITE_SSH_PRIVATE_KEY" > "$HOME/.ssh/id_ed25519"
+          chmod 600 "$HOME/.ssh/id_ed25519"
+          install -m 600 deploy/known_hosts "$HOME/.ssh/known_hosts"
+
+      - name: Ask the server's restricted deploy wrapper to deploy this image
+        run: |
+          [[ "$COMMIT_SHA" =~ ^[0-9a-f]{40}$ ]]
+          ssh -i "$HOME/.ssh/id_ed25519" \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            -o ConnectTimeout=8 \
+            deploy@169.58.233.64 "web sha-$COMMIT_SHA"
+
+      - name: Record deployment result
+        if: always()
+        run: |
+          {
+            echo '## Astro SSR deployment'
+            printf -- '- Commit: `%s`\n' "$COMMIT_SHA"
+            printf -- '- Image: `%s:sha-%s`\n' "$IMAGE" "$COMMIT_SHA"
+            echo '- Site: https://vikbite.eu/'
+            echo '- Workflow job result: ${{ job.status }}'
+            echo '- Deployment command: `web sha-<40 lowercase hex>` through the restricted server wrapper'
+          } >> "$GITHUB_STEP_SUMMARY"

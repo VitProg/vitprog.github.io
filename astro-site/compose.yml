@@ -1,0 +1,47 @@
+services:
+  web:
+    image: ghcr.io/vitprog/vitprog.github.io:${IMAGE_TAG:?IMAGE_TAG must be set to sha-<40 lowercase hex>}
+    restart: unless-stopped
+    init: true
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 4321
+      DATABASE_PATH: /data/vikbite.sqlite
+      CV_SEED_DIR: /app/cv
+      CV_PDF_FONT: /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+      CV_PDF_FONT_BOLD: /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf
+    expose:
+      - "4321"
+    volumes:
+      - /opt/apps/vikbite/data:/data
+    networks:
+      web:
+        aliases:
+          - vikbite-web
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:4321/healthz.json').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    mem_limit: 1g
+    cpus: 1.0
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+networks:
+  web:
+    external: true
+    name: web

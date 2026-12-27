@@ -1,0 +1,61 @@
+---
+import type { Locale } from '@/lib/cv';
+import type { PortfolioPage } from '@/lib/portfolio';
+import SiteLayout from '@/layouts/SiteLayout.astro';
+import PortfolioBlock from './PortfolioBlock.astro';
+import '../styles/portfolio.css';
+
+interface Props {
+  page: PortfolioPage;
+  locale: Locale;
+  preview?: boolean;
+  adminEmail?: string;
+}
+
+const { page, locale, preview = false, adminEmail } = Astro.props;
+const content = page.locales[locale];
+if (!content) throw new Error('Localized portfolio page was not supplied to its renderer.');
+const prefix = locale === 'en' ? '' : `/${locale}`;
+const path = `${prefix}/portfolio/${page.slug}/`;
+const languageLinks = Object.fromEntries((['en', 'ru', 'es'] as Locale[])
+  .filter((code) => page.locales[code] !== null)
+  .map((code) => [code, `${code === 'en' ? '' : `/${code}`}/portfolio/${page.slug}/`])) as Partial<Record<Locale, string>>;
+const canonical = new URL(path, Astro.site).href;
+const hero = content.blocks.find((block) => block.type === 'hero');
+const ogImage = hero?.type === 'hero' && hero.assetId ? `/portfolio-assets/${hero.assetId}` : '/assets/portrait.jpg';
+const jsonLd = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'CreativeWork',
+  name: content.title,
+  description: content.description,
+  url: canonical,
+  author: { '@type': 'Person', name: 'Viktor Zhokhov', url: 'https://vikbite.eu/' },
+}).replace(/</g, '\\u003c');
+
+if (preview) {
+  Astro.response.headers.set('Cache-Control', 'no-store');
+} else {
+  Astro.response.headers.set('Cache-Control', 'no-cache');
+  if (Astro.cache.enabled) Astro.cache.set({ maxAge: 60 * 60 * 24 * 30, tags: ['portfolio:index', `portfolio:${page.slug}`] });
+}
+---
+<SiteLayout
+  title={`${content.title} — Viktor Zhokhov`}
+  description={content.description}
+  locale={locale}
+  canonical={canonical}
+  languageLinks={preview ? { [locale]: path } : languageLinks}
+  ogImage={ogImage}
+  noindex={preview}
+  darkOnly={preview}
+  admin={adminEmail ? { email: adminEmail, active: 'portfolio' } : undefined}
+  portfolio
+>
+  <main id="main" class="portfolio-page">
+    <nav class="breadcrumbs" aria-label={locale === 'ru' ? 'Навигационная цепочка' : locale === 'es' ? 'Ruta de navegación' : 'Breadcrumb'}>
+      <a href={`${prefix}/portfolio/`}>{locale === 'ru' ? 'Портфолио' : locale === 'es' ? 'Portafolio' : 'Portfolio'}</a><span aria-hidden="true">/</span><span>{content.title}</span>
+    </nav>
+    {content.blocks.map((block) => <PortfolioBlock block={block} preview={preview} />)}
+    <script type="application/ld+json" set:html={jsonLd} />
+  </main>
+</SiteLayout>

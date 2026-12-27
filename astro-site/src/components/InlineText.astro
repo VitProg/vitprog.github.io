@@ -1,0 +1,32 @@
+---
+interface Props {
+  text: string;
+}
+
+const { text } = Astro.props;
+const tokenPattern = /https?:\/\/[^\s<>"')]+|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
+const tokens = [...text.matchAll(tokenPattern)];
+const parts: Array<{ text: string; href?: string }> = [];
+let cursor = 0;
+
+for (const token of tokens) {
+  const value = token[0];
+  const index = token.index ?? 0;
+  if (index > cursor) parts.push({ text: text.slice(cursor, index) });
+
+  const trimmed = value.replace(/[.,;:!?]+$/, '');
+  const trailing = value.slice(trimmed.length);
+  const href = trimmed.includes('@') && !trimmed.startsWith('http')
+    ? `mailto:${trimmed}`
+    : trimmed;
+  parts.push({ text: trimmed, href });
+  if (trailing) parts.push({ text: trailing });
+  cursor = index + value.length;
+}
+
+if (cursor < text.length) parts.push({ text: text.slice(cursor) });
+if (parts.length === 0) parts.push({ text });
+---
+{parts.map((part) => part.href
+  ? <a href={part.href} target={part.href.startsWith('http') ? '_blank' : undefined} rel={part.href.startsWith('http') ? 'noopener noreferrer' : undefined}>{part.text}</a>
+  : part.text)}

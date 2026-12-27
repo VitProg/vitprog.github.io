@@ -1,0 +1,13 @@
+---
+import CvPage from '@/components/CvPage.astro';
+import { RecommendationCarousel } from '@/components/RecommendationCarousel';
+import { listPublishedRecommendations } from '@/lib/recommendations';
+
+const recommendations = listPublishedRecommendations();
+if (Astro.cache.enabled) Astro.cache.set({ tags: ['recommendations'] });
+---
+<CvPage locale="en">
+  <div slot="recommendations">
+    {recommendations.length > 0 && <RecommendationCarousel client:only="react" recommendations={recommendations} />}
+  </div>
+</CvPage>

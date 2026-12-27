@@ -1,0 +1,9 @@
+---
+import PortfolioPageView from '@/components/PortfolioPageView.astro';
+import { getPortfolioPage, isSafePortfolioSlug } from '@/lib/portfolio';
+export const prerender = false;
+const slug = Astro.params.slug ?? '';
+const page = isSafePortfolioSlug(slug) ? getPortfolioPage(slug, 'en') : null;
+if (!page) Astro.response.status = 404;
+---
+{page ? <PortfolioPageView page={page} locale="en" /> : <main class="portfolio-not-found"><h1>Project not found</h1><p>This project may be unpublished or its address may have changed.</p><a href="/portfolio/">Back to portfolio</a></main>}

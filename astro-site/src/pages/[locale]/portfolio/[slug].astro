@@ -1,0 +1,12 @@
+---
+import type { Locale } from '@/lib/cv';
+import PortfolioPageView from '@/components/PortfolioPageView.astro';
+import { getPortfolioPage, isPortfolioLocale, isSafePortfolioSlug } from '@/lib/portfolio';
+export const prerender = false;
+const requestedLocale = Astro.params.locale;
+const locale: Locale | null = isPortfolioLocale(requestedLocale) && requestedLocale !== 'en' ? requestedLocale : null;
+const slug = Astro.params.slug ?? '';
+const page = locale && isSafePortfolioSlug(slug) ? getPortfolioPage(slug, locale) : null;
+if (!page || !locale) Astro.response.status = 404;
+---
+{page && locale ? <PortfolioPageView page={page} locale={locale} /> : <main class="portfolio-not-found"><h1>Project not found</h1><a href="/">Back to CV</a></main>}

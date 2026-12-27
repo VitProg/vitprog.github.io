@@ -1,0 +1,16 @@
+---
+import type { Locale } from '../../../../lib/cv';
+import { getAdminIdentity } from '../../../../lib/admin-auth';
+import { getPortfolioPageById, isPortfolioLocale } from '../../../../lib/portfolio';
+import PortfolioPageView from '../../../../components/PortfolioPageView.astro';
+
+export const prerender = false;
+Astro.response.headers.set('Cache-Control', 'no-store');
+const identity = getAdminIdentity(Astro.request);
+if (!identity) return Astro.redirect('/admin/login', 303);
+const page = getPortfolioPageById(Astro.params.id ?? '');
+const requestedLocale = Astro.url.searchParams.get('locale');
+const locale: Locale | null = isPortfolioLocale(requestedLocale) ? requestedLocale : 'en';
+if (!page || !page.locales[locale]) Astro.response.status = 404;
+---
+{page && page.locales[locale] ? <PortfolioPageView page={page} locale={locale} preview adminEmail={identity.email} /> : <main><h1>Preview not available</h1><a href="/admin/portfolio">Return to portfolio admin</a></main>}

@@ -1,0 +1,54 @@
+---
+import type { CvBlock, CvSection } from '@/lib/cv';
+import CvBlocks from './CvBlocks.astro';
+
+interface Props {
+  section: CvSection;
+  excludedBlockIds?: string[];
+}
+
+const { section, excludedBlockIds = [] } = Astro.props;
+const blocks = section.blocks.filter((block) => !excludedBlockIds.includes(block.id));
+
+function splitGroups(items: CvBlock[]): CvBlock[][] {
+  const groups: CvBlock[][] = [];
+  let current: CvBlock[] = [];
+  for (const block of items) {
+    if (block.type === 'subheading' && block.level === 3 && current.length > 0) {
+      groups.push(current);
+      current = [block];
+    } else {
+      current.push(block);
+    }
+  }
+  if (current.length > 0) groups.push(current);
+  return groups;
+}
+
+const isExperience = section.id === 'experience';
+const isProjects = section.id === 'projects';
+const isDetails = ['education', 'certifications', 'languages', 'skills'].includes(section.id);
+const groups = isExperience || isProjects ? splitGroups(blocks) : [];
+---
+{isExperience ? (
+  <section class="experience" id={section.id}>
+    <div class="section-title"><span class="section-dot" aria-hidden="true"></span><h2>{section.title}</h2></div>
+    <div class="timeline">
+      {groups.map((group) => <article class="job reveal"><CvBlocks blocks={group} /></article>)}
+    </div>
+  </section>
+) : isProjects ? (
+  <section id={section.id}>
+    <div class="section-title"><span class="section-dot" aria-hidden="true"></span><h2>{section.title}</h2></div>
+    <div class="projects">
+      {groups.map((group) => <article class="project reveal"><CvBlocks blocks={group} /></article>)}
+    </div>
+  </section>
+) : isDetails ? (
+    <section class="detail-card reveal" id={section.id}><h2>{section.title}</h2><CvBlocks blocks={blocks} boldPrefix={section.id === 'skills'} /></section>
+) : (
+  <section id={section.id} class:list={[section.id, 'reveal']}>
+    <div class="section-title"><span class="section-dot" aria-hidden="true"></span><h2>{section.title}</h2></div>
+    <CvBlocks blocks={blocks} />
+  </section>
+)}

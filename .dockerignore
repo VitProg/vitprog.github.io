@@ -1,0 +1,14 @@
+**
+!astro-site/
+!astro-site/**
+astro-site/node_modules/
+astro-site/.astro/
+astro-site/dist/
+astro-site/data/
+astro-site/.env
+astro-site/.env.*
+!astro-site/.env.example
+!cv/
+!cv/V4_EN.md
+!cv/V4_RU.md
+!cv/V4_ES.md
