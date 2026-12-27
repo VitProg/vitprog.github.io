@@ -16,6 +16,9 @@ jobs:
     name: Build, publish and deploy Nuxt SSR
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    environment:
+      name: production
+      url: https://vikbite.eu/
     env:
       IMAGE: ghcr.io/vitprog/vitprog.github.io
       COMMIT_SHA: ${{ github.sha }}
@@ -51,7 +54,43 @@ jobs:
           chmod 600 "$HOME/.ssh/id_ed25519"
           install -m 600 deploy/known_hosts "$HOME/.ssh/known_hosts"
 
-      - name: Ask the server's restricted deploy wrapper to deploy this image
+      - name: Prepare the production configuration payload
+        env:
+          ADMIN_ALLOWED_EMAIL: ${{ vars.ADMIN_ALLOWED_EMAIL }}
+          SITE_ORIGIN: ${{ vars.SITE_ORIGIN }}
+          SMTP_HOST: ${{ vars.SMTP_HOST }}
+          SMTP_PORT: ${{ vars.SMTP_PORT }}
+          SMTP_USER: ${{ vars.SMTP_USER }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
+          ADMIN_SESSION_SECRET: ${{ secrets.ADMIN_SESSION_SECRET }}
+          OTP_HASH_SECRET: ${{ secrets.OTP_HASH_SECRET }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          GHCR_TOKEN: ${{ github.token }}
+          GHCR_USERNAME: ${{ github.actor }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib
+          required = [
+              'ADMIN_ALLOWED_EMAIL', 'SITE_ORIGIN', 'SMTP_HOST', 'SMTP_PORT',
+              'SMTP_USER', 'MAIL_FROM', 'ADMIN_SESSION_SECRET', 'OTP_HASH_SECRET',
+              'SMTP_PASSWORD', 'GHCR_TOKEN', 'GHCR_USERNAME',
+          ]
+          missing = [key for key in required if not os.environ.get(key)]
+          if missing:
+              raise SystemExit('Missing production Environment values: ' + ', '.join(missing))
+          payload = {
+              'commit_sha': os.environ['COMMIT_SHA'],
+              'compose': pathlib.Path('compose.yml').read_text(encoding='utf-8'),
+              'ghcr_username': os.environ['GHCR_USERNAME'],
+              'ghcr_token': os.environ['GHCR_TOKEN'],
+              'environment': {key: os.environ[key] for key in required if key not in ('GHCR_TOKEN', 'GHCR_USERNAME')},
+          }
+          pathlib.Path(os.environ['RUNNER_TEMP'], 'vikbite-deploy.json').write_text(
+              json.dumps(payload, ensure_ascii=False), encoding='utf-8'
+          )
+          PY
+
+      - name: Deploy image and production configuration
         run: |
           [[ "$COMMIT_SHA" =~ ^[0-9a-f]{40}$ ]]
           ssh -i "$HOME/.ssh/id_ed25519" \
@@ -60,7 +99,8 @@ jobs:
             -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
             -o ConnectTimeout=8 \
-            deploy@169.58.233.64 "web sha-$COMMIT_SHA"
+            deploy@169.58.233.64 "web sha-$COMMIT_SHA" \
+            < "$RUNNER_TEMP/vikbite-deploy.json"
 
       - name: Record deployment result
         if: always()
@@ -71,5 +111,6 @@ jobs:
             printf -- '- Image: `%s:sha-%s`\n' "$IMAGE" "$COMMIT_SHA"
             echo '- Site: https://vikbite.eu/'
             echo '- Workflow job result: ${{ job.status }}'
+            echo '- Production environment: `production`'
             echo '- Deployment command: `web sha-<40 lowercase hex>` through the restricted server wrapper'
           } >> "$GITHUB_STEP_SUMMARY"

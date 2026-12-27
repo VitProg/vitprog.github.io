@@ -1,47 +1,48 @@
-# Задача 08 — Ручной deploy Nuxt через GitHub Actions
+# Vikbite production deploy through GitHub Actions
 
-## Цель
+## Release flow
 
-Публиковать Nuxt SSR image по кнопке. Обычный push не запускает deployment. Workflow берёт выбранную в GitHub ревизию, собирает её в immutable image и передаёт серверному wrapper только короткую команду с commit SHA.
+The workflow `.github/workflows/deploy-vikbite-ssr.yml` is manual (`workflow_dispatch`); a normal push does not deploy. Select the commit and run **Deploy vikbite.eu (Nuxt SSR)** in GitHub Actions.
 
-## Workflow
+The workflow builds an immutable Docker image tagged with the commit SHA, pushes it to GHCR, and sends the image tag, current `compose.yml`, and production configuration to the server over pinned SSH. The server writes the environment file with mode `0600`, logs in to GHCR using the job-scoped token, starts the image, and waits for its health check. After a healthy start it switches Caddy to `vikbite-web:4321`. A failed health check or Caddy reload restores the previous app configuration and leaves the static site route in place.
 
-- `.github/workflows/deploy-vikbite-ssr.yml` запускается только по `workflow_dispatch`.
-- Workflow собирает `Dockerfile` из корня репозитория и публикует `ghcr.io/vitprog/vitprog.github.io:sha-<github.sha>`.
-- После публикации image workflow вызывает ограниченную SSH-команду `web sha-<40 lowercase hex>`.
-- Серверный deployment tool скачивает образ, обновляет Compose service `web`, ждёт healthcheck и возвращает предыдущий Nuxt image, если новый не стал healthy.
-- Первый переход переключает Caddy с прежнего статического корня на внутренний Node SSR service. Серверный Caddy и внешний маршрут меняются только во время отдельной ручной выкладки.
-- Deployment не заменяет SQLite volume, не отзывает `admin_sessions` и не ротирует session secret.
-- Actions summary показывает commit SHA, image tag, результат workflow и URL сайта.
+## GitHub Environment
 
-## SSH и permissions
+Configure these values in repository **Settings → Environments → production**. The workflow uses only this Environment for the Vikbite deploy.
 
-- Используется отдельный dedicated SSH key только для vikbite.eu.
-- Forced command принимает строго `web sha-<40 lowercase hex>`, привязывает команду к `vikbite:web` и не предоставляет интерактивную shell или port forwarding.
-- Private key хранится в GitHub secret `VIKBITE_SSH_PRIVATE_KEY`. SSH host key закреплён в `deploy/known_hosts`; проверка host key не отключается.
-- Workflow permissions минимальны: `contents: read` и `packages: write`.
-- Для private GHCR image на сервере хранится ограниченный pull credential; если image public, отдельный pull token не требуется.
+Variables:
 
-## Текущее состояние и prerequisites сервера
+| Name | Value |
+| --- | --- |
+| `ADMIN_ALLOWED_EMAIL` | `vikbite@gmail.com` |
+| `SITE_ORIGIN` | `https://vikbite.eu` |
+| `SMTP_HOST` | `smtp.resend.com` |
+| `SMTP_PORT` | `465` |
+| `SMTP_USER` | `resend` |
+| `MAIL_FROM` | A sender address on the verified `vikbite.eu` domain |
 
-- Workflow в репозитории собирает `Dockerfile`, отправляет image с SHA-тегом и сохраняет команду `web sha-<sha>`.
-- Нужный серверный deploy wrapper/allowlist для этого контракта, Compose target `vikbite:web`, GHCR pull и health-based rollback ещё должны быть проверены и настроены на платформенном сервере. Локальные файлы репозитория не управляют `/opt/platform/bin/deploy` и не подтверждают его текущую конфигурацию.
-- До включения workflow убедиться, что server wrapper запускает Nuxt Compose-файл `compose.yml` из `/opt/apps/vikbite`, передаёт `IMAGE_TAG=sha-<sha>`, сохраняет `.env` mode `600` и persistent `/opt/apps/vikbite/data`.
-- Внешняя Docker network `web` должна существовать; Caddy upstream — `vikbite-web:4321`. У сервиса нет host port.
-- Environment включает email `vikbite@gmail.com`, `SITE_ORIGIN`, неизменные `ADMIN_SESSION_SECRET`, `OTP_HASH_SECRET`, SMTP settings и production `MAIL_FROM`. Секреты остаются на сервере и не попадают в image, workflow arguments или logs.
-- Серверная настройка allowlist, фактическое переключение Caddy и deployment в рамках локальных изменений не выполняются.
+Secrets:
 
-## Публикация CV отдельно от приложения
+| Name | Purpose |
+| --- | --- |
+| `VIKBITE_SSH_PRIVATE_KEY` | Dedicated SSH key restricted to the deployment wrapper |
+| `ADMIN_SESSION_SECRET` | Stable signing secret; keep unchanged to preserve sessions |
+| `OTP_HASH_SECRET` | Stable OTP hashing secret |
+| `SMTP_PASSWORD` | Resend API key used as the SMTP password |
 
-- Markdown-импорт и визуальный редактор сохраняют CV в SQLite. Они не запускают GitHub Actions и не создают commit.
-- Workflow нужен при изменениях UI, SSR, API routes, auth или admin logic.
-- Новый image не перезаписывает опубликованный документ, версии, assets или сессии из SQLite.
+The Resend sending domain must be verified before OTP email login can work. Never put these secrets in the repository, container image, workflow arguments, or Actions logs.
 
-## Приёмка
+## Server data and persistence
 
-- На странице Actions есть кнопка запуска Nuxt SSR workflow вручную; обычный push deployment не запускает.
-- Успешный запуск публикует выбранный SHA, а не изменяемый `latest` tag.
-- Неуспешная сборка не меняет production; неуспешный healthcheck возвращает предыдущий Nuxt image.
-- Повторный запуск одного SHA остаётся безопасным.
-- После redeploy сохраняются SQLite content и действующие admin sessions.
-- SSH host key проверяется; workflow не печатает secrets.
+- The first deployment creates `/opt/apps/vikbite/data` and mounts it at `/data` inside the container.
+- SQLite lives at `/opt/apps/vikbite/data/vikbite.sqlite`; redeployments do not replace this directory.
+- On an empty database, the app seeds the semantic CV from the three V4 Markdown files baked into the image.
+- The server keeps the environment file at `/opt/apps/vikbite/.env` with mode `0600`.
+- The temporary GHCR credential is used only for the pull and removed by Docker logout after the deployment.
+- The SSH host key is pinned in `deploy/known_hosts`; the server key is restricted to `web sha-<40 lowercase hex>` and has no interactive shell or forwarding.
+
+## First deployment and future releases
+
+The first successful workflow run also changes the Caddy route from the current static directory to the Nuxt service. It keeps the static files as a fallback until the Nuxt container becomes healthy. Future releases use the same button and preserve the SQLite directory and session secrets.
+
+The first run still depends on the production Environment being complete, the Vikbite SSH key being installed on the server, Caddy's existing `web` Docker network, and a valid Resend sender domain. The workflow does not run unit or end-to-end test suites.

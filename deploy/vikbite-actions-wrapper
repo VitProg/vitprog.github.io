@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+command_text="${SSH_ORIGINAL_COMMAND:-}"
+if [[ ! "$command_text" =~ ^web\ sha-([0-9a-f]{40})$ ]]; then
+  echo 'Only web sha-<40 lowercase hex> is allowed.' >&2
+  exit 64
+fi
+
+exec sudo -n /opt/platform/bin/vikbite-actions-deploy "${BASH_REMATCH[1]}"

@@ -1,0 +1,173 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+commit_sha="${1:-}"
+if [[ ! "$commit_sha" =~ ^[0-9a-f]{40}$ ]]; then
+  echo 'Expected a full lowercase commit SHA.' >&2
+  exit 64
+fi
+
+exec 9>/run/lock/vikbite-site-actions.lock
+flock -n 9 || { echo 'Another Vikbite deployment is running.' >&2; exit 75; }
+
+app_dir='/opt/apps/vikbite'
+caddy_site='/opt/platform/caddy/sites.d/vikbite.caddy'
+tmp_dir="$(mktemp -d /tmp/vikbite-actions.XXXXXX)"
+chmod 700 "$tmp_dir"
+env_file="$app_dir/.env"
+compose_file="$app_dir/compose.yml"
+state_file="$app_dir/.deploy/current-image-tag"
+old_tag=''
+had_env=0
+had_compose=0
+docker_logged_in=0
+
+cleanup() {
+  local status=$?
+  if (( docker_logged_in )); then docker logout ghcr.io >/dev/null 2>&1 || true; fi
+  rm -rf -- "$tmp_dir"
+  exit "$status"
+}
+trap cleanup EXIT
+
+install -d -o root -g root -m 750 "$app_dir" "$app_dir/.deploy"
+install -d -o 1000 -g 1000 -m 750 "$app_dir/data"
+
+payload="$tmp_dir/payload.json"
+cat > "$payload"
+if [[ ! -s "$payload" || "$(stat -c %s "$payload")" -gt 65536 ]]; then
+  echo 'Invalid or oversized deployment payload.' >&2
+  exit 65
+fi
+
+TMP_GHCR_USER="$tmp_dir/ghcr-user" TMP_GHCR_TOKEN="$tmp_dir/ghcr-token" \
+python3 - "$payload" "$tmp_dir/.env.new" "$tmp_dir/compose.yml.new" "$commit_sha" <<'PY'
+import json
+import os
+import pathlib
+import sys
+
+payload_path, env_path, compose_path, expected_sha = sys.argv[1:]
+payload = json.loads(pathlib.Path(payload_path).read_text(encoding='utf-8'))
+if payload.get('commit_sha') != expected_sha:
+    raise SystemExit('Payload commit does not match the requested image.')
+
+required = {
+    'ADMIN_ALLOWED_EMAIL', 'SITE_ORIGIN', 'SMTP_HOST', 'SMTP_PORT', 'SMTP_USER',
+    'MAIL_FROM', 'ADMIN_SESSION_SECRET', 'OTP_HASH_SECRET', 'SMTP_PASSWORD',
+}
+environment = payload.get('environment')
+if not isinstance(environment, dict) or set(environment) != required:
+    raise SystemExit('Production environment is incomplete or contains unknown keys.')
+for key, value in environment.items():
+    if not isinstance(value, str) or not value or any(char in value for char in '\r\n\0'):
+        raise SystemExit(f'Invalid value for {key}.')
+if environment['ADMIN_ALLOWED_EMAIL'].casefold() != 'vikbite@gmail.com':
+    raise SystemExit('ADMIN_ALLOWED_EMAIL must be vikbite@gmail.com.')
+if environment['SITE_ORIGIN'] != 'https://vikbite.eu':
+    raise SystemExit('SITE_ORIGIN must be https://vikbite.eu.')
+if not environment['SMTP_PORT'].isdigit():
+    raise SystemExit('SMTP_PORT must be numeric.')
+
+compose = payload.get('compose')
+if not isinstance(compose, str) or 'ghcr.io/vitprog/vitprog.github.io:${IMAGE_TAG' not in compose:
+    raise SystemExit('Unexpected Compose configuration.')
+if '/opt/apps/vikbite/data:/data' not in compose:
+    raise SystemExit('Compose must keep the production data directory mounted.')
+
+pathlib.Path(env_path).write_text(
+    ''.join(f'{key}={value}\n' for key, value in environment.items()), encoding='utf-8'
+)
+pathlib.Path(env_path).chmod(0o600)
+pathlib.Path(compose_path).write_text(compose, encoding='utf-8')
+pathlib.Path(compose_path).chmod(0o644)
+
+username = payload.get('ghcr_username')
+token = payload.get('ghcr_token')
+if not isinstance(username, str) or not username or not isinstance(token, str) or not token:
+    raise SystemExit('Missing temporary GHCR pull credentials.')
+pathlib.Path(os.environ['TMP_GHCR_USER']).write_text(username, encoding='utf-8')
+pathlib.Path(os.environ['TMP_GHCR_TOKEN']).write_text(token, encoding='utf-8')
+pathlib.Path(os.environ['TMP_GHCR_USER']).chmod(0o600)
+pathlib.Path(os.environ['TMP_GHCR_TOKEN']).chmod(0o600)
+PY
+
+if [[ -f "$env_file" ]]; then had_env=1; cp -p "$env_file" "$tmp_dir/.env.previous"; fi
+if [[ -f "$compose_file" ]]; then had_compose=1; cp -p "$compose_file" "$tmp_dir/compose.yml.previous"; fi
+if [[ -f "$state_file" ]]; then old_tag="$(cat "$state_file")"; fi
+
+install -o root -g root -m 600 "$tmp_dir/.env.new" "$env_file"
+install -o root -g root -m 644 "$tmp_dir/compose.yml.new" "$compose_file"
+
+docker login ghcr.io --username "$(cat "$tmp_dir/ghcr-user")" --password-stdin \
+  < "$tmp_dir/ghcr-token" >/dev/null
+docker_logged_in=1
+compose=(docker compose --project-name vikbite --file "$compose_file")
+IMAGE_TAG="sha-$commit_sha" "${compose[@]}" pull web
+IMAGE_TAG="sha-$commit_sha" "${compose[@]}" up -d --force-recreate web
+
+healthy=0
+for _ in $(seq 1 60); do
+  container_id="$(IMAGE_TAG="sha-$commit_sha" "${compose[@]}" ps -q web)"
+  if [[ -n "$container_id" ]]; then
+    health="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$container_id" 2>/dev/null || true)"
+    if [[ "$health" == 'healthy' ]]; then
+      if docker exec "$container_id" node -e 'Promise.all(["/", "/ru/", "/es/"].map(path => fetch(`http://127.0.0.1:4321${path}`).then(response => { if (!response.ok) throw new Error(path) }))).then(() => process.exit(0)).catch(() => process.exit(1))' >/dev/null 2>&1; then
+        healthy=1
+      fi
+      break
+    fi
+    if [[ "$health" == 'unhealthy' || "$health" == 'exited' || "$health" == 'dead' ]]; then break; fi
+  fi
+  sleep 2
+done
+
+rollback_app() {
+  if (( had_env )); then
+    install -o root -g root -m 600 "$tmp_dir/.env.previous" "$env_file"
+  else
+    rm -f -- "$env_file"
+  fi
+  if (( had_compose )); then
+    install -o root -g root -m 644 "$tmp_dir/compose.yml.previous" "$compose_file"
+  else
+    rm -f -- "$compose_file"
+  fi
+  if [[ -n "$old_tag" ]]; then
+    IMAGE_TAG="$old_tag" "${compose[@]}" up -d --force-recreate web || true
+  else
+    "${compose[@]}" down || true
+  fi
+}
+
+if (( ! healthy )); then
+  rollback_app
+  echo 'New Vikbite container did not become healthy; previous configuration was restored.' >&2
+  exit 1
+fi
+
+cp -p "$caddy_site" "$tmp_dir/vikbite.caddy.previous"
+cat > "$tmp_dir/vikbite.caddy.new" <<'CADDY'
+www.vikbite.eu {
+	redir https://vikbite.eu{uri} permanent
+}
+
+vikbite.eu {
+	import security_headers
+	reverse_proxy vikbite-web:4321
+}
+CADDY
+install -o root -g root -m 644 "$tmp_dir/vikbite.caddy.new" "$caddy_site"
+if ! docker exec platform-caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null \
+  || ! docker exec platform-caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null; then
+  install -o root -g root -m 644 "$tmp_dir/vikbite.caddy.previous" "$caddy_site"
+  docker exec platform-caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1 || true
+  rollback_app
+  echo 'Caddy could not switch to Nuxt; previous site configuration was restored.' >&2
+  exit 1
+fi
+
+printf '%s\n' "sha-$commit_sha" > "$state_file"
+chmod 600 "$state_file"
+printf 'Deployed Vikbite Nuxt image sha-%s and updated production configuration.\n' "$commit_sha"
+
