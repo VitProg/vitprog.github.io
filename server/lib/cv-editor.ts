@@ -11,6 +11,7 @@ import type {
   Locale,
 } from '../../app/types/content';
 import { isLocale } from './cv';
+import type { EarlierExperience } from './cv-short-content';
 
 const MAX_SOURCE_BYTES = 1024 * 1024;
 function record(value: unknown, label: string): Record<string, unknown> {
@@ -208,6 +209,7 @@ function labels(locale: Locale) {
       contact: 'Контакты',
       about: 'О себе',
       experience: 'Опыт',
+      earlier: 'Ранний опыт',
       projects: 'Избранные проекты',
       education: 'Образование',
       certifications: 'Обучение и сертификаты',
@@ -226,6 +228,7 @@ function labels(locale: Locale) {
       contact: 'Contacto',
       about: 'Sobre mí',
       experience: 'Experiencia profesional',
+      earlier: 'Experiencia anterior',
       projects: 'Proyectos destacados',
       education: 'Formación académica',
       certifications: 'Formación y certificaciones',
@@ -243,6 +246,7 @@ function labels(locale: Locale) {
     contact: 'Contact',
     about: 'About',
     experience: 'Experience',
+    earlier: 'Earlier Experience',
     projects: 'Selected Projects',
     education: 'Education',
     certifications: 'Licenses & certifications',
@@ -256,7 +260,11 @@ function labels(locale: Locale) {
     topSkills: 'Top skills',
   };
 }
-function serialize(projection: CvLocaleProjection): string {
+interface MarkdownOptions {
+  earlierExperience?: EarlierExperience[];
+  includeMedia?: boolean;
+}
+function serialize(projection: CvLocaleProjection, options: MarkdownOptions): string {
   const l = labels(projection.locale);
   const out = [`# ${escapeText(projection.name)}`, `**${escapeText(projection.role)}**`];
   if (projection.headline) {
@@ -309,6 +317,16 @@ function serialize(projection: CvLocaleProjection): string {
       out.push('', `${l.technologies}: ${job.technologies.map(escapeText).join(', ')}`);
     }
   }
+  if (options.earlierExperience?.length) {
+    out.push(
+      '',
+      `## ${l.earlier}`,
+      '',
+      ...options.earlierExperience.map(
+        (job) => `- ${escapeText(job.company)} (${fmtDate(job.start, job.end)})`,
+      ),
+    );
+  }
   out.push('', `## ${l.projects}`);
   for (const project of projection.projects) {
     out.push(
@@ -356,21 +374,22 @@ function serialize(projection: CvLocaleProjection): string {
         `- ${escapeText(item.name)}${item.proficiency ? ` — ${escapeText(item.proficiency)}` : ''}`,
     ),
   );
-  out.push(
-    '',
-    `## ${l.skills}`,
-    `${l.topSkills}: ${projection.topSkills.map(escapeText).join(' · ')}`,
-  );
+  out.push('', `## ${l.skills}`);
+  if (projection.topSkills.length) {
+    out.push(`${l.topSkills}: ${projection.topSkills.map(escapeText).join(' · ')}`);
+  }
   out.push(
     ...projection.skillGroups.map(
       (group) => `- ${escapeText(group.category)}: ${group.skills.map(escapeText).join(', ')}`,
     ),
   );
-  out.push('', serializeExperienceMedia(projection.experience));
-  out.push(
-    '',
-    `<!-- cv-certificate-media: ${Buffer.from(JSON.stringify(projection.certifications.map((item) => item.imageAssetId ?? ''))).toString('base64')} -->`,
-  );
+  if (options.includeMedia !== false) {
+    out.push('', serializeExperienceMedia(projection.experience));
+    out.push(
+      '',
+      `<!-- cv-certificate-media: ${Buffer.from(JSON.stringify(projection.certifications.map((item) => item.imageAssetId ?? ''))).toString('base64')} -->`,
+    );
+  }
   const markdown = `${out
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
@@ -384,10 +403,11 @@ function serialize(projection: CvLocaleProjection): string {
 export function cvProjectionToMarkdown(
   localeValue: unknown,
   projectionValue: unknown,
+  options: MarkdownOptions = {},
 ): { locale: Locale; projection: CvLocaleProjection; markdown: string } {
   if (!isLocale(localeValue)) {
     throw new Error('Unsupported CV locale.');
   }
   const projection = validateProjection(localeValue, projectionValue);
-  return { locale: localeValue, projection, markdown: serialize(projection) };
+  return { locale: localeValue, projection, markdown: serialize(projection, options) };
 }

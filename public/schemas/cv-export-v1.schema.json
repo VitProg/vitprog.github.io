@@ -1,0 +1,545 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vikbite.eu/schemas/cv-export-v1.schema.json",
+  "title": "Vikbite CV export v1",
+  "type": "object",
+  "description": "Downloadable CV export. The variant describes content selection, not page layout. Markdown/JSON do not themselves have a two-page guarantee; short content is selected using the corresponding two-page PDF.",
+  "additionalProperties": false,
+  "required": ["$schema", "exportVersion", "variant", "cv", "earlierExperience"],
+  "properties": {
+    "$schema": {
+      "const": "https://vikbite.eu/schemas/cv-export-v1.schema.json",
+      "description": "URL of this versioned JSON Schema. Clients can fetch it to validate this document."
+    },
+    "exportVersion": {
+      "const": 1,
+      "description": "Version of this export envelope; distinct from cv.schemaVersion."
+    },
+    "variant": {
+      "type": "string",
+      "enum": ["full", "short"],
+      "description": "Full published CV or short ATS selection."
+    },
+    "cv": {
+      "$ref": "#/$defs/cv",
+      "description": "Language-specific structured CV content."
+    },
+    "earlierExperience": {
+      "type": "array",
+      "description": "Compact older roles for short exports. Empty in full exports, where all companies are in cv.experience.",
+      "items": {
+        "$ref": "#/$defs/earlierExperience"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "variant": {
+            "const": "full"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "earlierExperience": {
+            "maxItems": 0
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "cv": {
+      "type": "object",
+      "description": "The published CV for one language. Full exports preserve all semantic fields and media references. Short exports remove omitted content rather than leaving hidden full achievements.",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "locale",
+        "name",
+        "role",
+        "headerLines",
+        "contacts",
+        "about",
+        "experience",
+        "projects",
+        "education",
+        "certifications",
+        "languages",
+        "topSkills",
+        "skillGroups"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 2,
+          "description": "Version of the underlying semantic CV content model."
+        },
+        "locale": {
+          "type": "string",
+          "enum": ["en", "ru", "es"],
+          "description": "Selected export language."
+        },
+        "name": {
+          "type": "string",
+          "description": "Full name."
+        },
+        "role": {
+          "type": "string",
+          "description": "Professional title."
+        },
+        "headline": {
+          "type": "string",
+          "description": "Optional professional headline; omitted in short exports."
+        },
+        "headerLines": {
+          "type": "array",
+          "description": "Location and work-arrangement lines.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "contacts": {
+          "type": "array",
+          "description": "Contact methods in display order.",
+          "items": {
+            "$ref": "#/$defs/contact"
+          }
+        },
+        "about": {
+          "type": "array",
+          "description": "About paragraphs, preserved in full in both variants.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "experience": {
+          "type": "array",
+          "description": "All companies in full exports; recent companies with selected achievements in short exports.",
+          "items": {
+            "$ref": "#/$defs/experience"
+          }
+        },
+        "projects": {
+          "type": "array",
+          "description": "Selected projects.",
+          "items": {
+            "$ref": "#/$defs/project"
+          }
+        },
+        "education": {
+          "type": "array",
+          "description": "Education entries.",
+          "items": {
+            "$ref": "#/$defs/education"
+          }
+        },
+        "certifications": {
+          "type": "array",
+          "description": "Certifications and courses.",
+          "items": {
+            "$ref": "#/$defs/certification"
+          }
+        },
+        "languages": {
+          "type": "array",
+          "description": "Spoken languages.",
+          "items": {
+            "$ref": "#/$defs/language"
+          }
+        },
+        "topSkills": {
+          "type": "array",
+          "description": "Highlighted skills; empty in short exports.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "skillGroups": {
+          "type": "array",
+          "description": "Categorized skills.",
+          "items": {
+            "$ref": "#/$defs/skillGroup"
+          }
+        }
+      }
+    },
+    "contact": {
+      "type": "object",
+      "description": "A contact method.",
+      "additionalProperties": false,
+      "required": ["id", "label", "value"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Stable identifier of this item within the selected language."
+        },
+        "label": {
+          "type": "string",
+          "description": "Localized contact label."
+        },
+        "value": {
+          "type": "string",
+          "description": "Human-readable contact value."
+        },
+        "url": {
+          "type": "string",
+          "description": "Absolute link, or an empty string when no link is set."
+        }
+      }
+    },
+    "experience": {
+      "type": "object",
+      "description": "An employer with ordered positions, achievements and optional media.",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "company",
+        "title",
+        "employmentType",
+        "start",
+        "end",
+        "location",
+        "domain",
+        "description",
+        "roles",
+        "technologies"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Stable identifier of this item within the selected language."
+        },
+        "company": {
+          "type": "string",
+          "description": "Company name."
+        },
+        "title": {
+          "type": "string",
+          "description": "Overall position title."
+        },
+        "employmentType": {
+          "type": "string",
+          "description": "Employment type, or empty when omitted."
+        },
+        "start": {
+          "type": "string",
+          "description": "Localized start date."
+        },
+        "end": {
+          "type": "string",
+          "description": "Localized end date or present marker."
+        },
+        "location": {
+          "type": "string",
+          "description": "Location and work arrangement."
+        },
+        "domain": {
+          "type": "string",
+          "description": "Company domain or product area."
+        },
+        "description": {
+          "type": "string",
+          "description": "Company-level overview."
+        },
+        "roles": {
+          "type": "array",
+          "description": "Positions in display order.",
+          "items": {
+            "$ref": "#/$defs/role"
+          }
+        },
+        "technologies": {
+          "type": "array",
+          "description": "Technology tags; empty in short exports.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "logoAssetId": {
+          "type": "string",
+          "description": "Server-hosted company logo asset identifier."
+        },
+        "materials": {
+          "type": "array",
+          "description": "Company-level supporting links and images.",
+          "items": {
+            "$ref": "#/$defs/material"
+          }
+        }
+      }
+    },
+    "role": {
+      "type": "object",
+      "description": "A position held at a company. Short exports preserve every position at the three recent companies.",
+      "additionalProperties": false,
+      "required": ["id", "title", "start", "end", "description", "achievements"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Stable identifier of this item within the selected language."
+        },
+        "title": {
+          "type": "string",
+          "description": "Position title."
+        },
+        "start": {
+          "type": "string",
+          "description": "Localized start date."
+        },
+        "end": {
+          "type": "string",
+          "description": "Localized end date or present marker."
+        },
+        "description": {
+          "type": "string",
+          "description": "Role overview; may contain paragraph breaks."
+        },
+        "achievements": {
+          "type": "array",
+          "description": "Ordered achievement bullets. Short exports contain exactly the selection used in Short CV PDF.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "materials": {
+          "type": "array",
+          "description": "Supporting links and images.",
+          "items": {
+            "$ref": "#/$defs/material"
+          }
+        }
+      }
+    },
+    "material": {
+      "type": "object",
+      "description": "A work-experience attachment. Image bytes are not embedded; assetId identifies a server-hosted image.",
+      "additionalProperties": false,
+      "required": ["id", "assetId", "title", "caption", "url"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Stable identifier of this item within the selected language."
+        },
+        "assetId": {
+          "type": "string",
+          "description": "Image asset identifier; empty for link-only materials."
+        },
+        "title": {
+          "type": "string",
+          "description": "Display title."
+        },
+        "caption": {
+          "type": "string",
+          "description": "Optional caption, represented as an empty string when unset."
+        },
+        "url": {
+          "type": "string",
+          "description": "Absolute link, or an empty string when no link is set."
+        }
+      }
+    },
+    "project": {
+      "type": "object",
+      "description": "A selected personal or professional project.",
+      "additionalProperties": false,
+      "required": ["id", "title", "tagline", "description", "technologies", "links"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Stable identifier of this item within the selected language."
+        },
+        "title": {
+          "type": "string",
+          "description": "Project name."
+        },
+        "tagline": {
+          "type": "string",
+          "description": "Brief tagline."
+        },
+        "description": {
+          "type": "string",
+          "description": "Project description."
+        },
+        "technologies": {
+          "type": "array",
+          "description": "Technology tags.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "links": {
+          "type": "array",
+          "description": "Project links.",
+          "items": {
+            "$ref": "#/$defs/link"
+          }
+        }
+      }
+    },
+    "link": {
+      "type": "object",
+      "description": "A named hyperlink.",
+      "additionalProperties": false,
+      "required": ["label", "url"],
+      "properties": {
+        "label": {
+          "type": "string",
+          "description": "Display label."
+        },
+        "url": {
+          "type": "string",
+          "description": "Absolute link, or an empty string when no link is set."
+        }
+      }
+    },
+    "education": {
+      "type": "object",
+      "description": "An education entry.",
+      "additionalProperties": false,
+      "required": ["id", "institution", "program", "start", "end", "details"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Stable identifier of this item within the selected language."
+        },
+        "institution": {
+          "type": "string",
+          "description": "Institution name."
+        },
+        "program": {
+          "type": "string",
+          "description": "Program or field of study."
+        },
+        "start": {
+          "type": "string",
+          "description": "Localized start date."
+        },
+        "end": {
+          "type": "string",
+          "description": "Localized end date."
+        },
+        "details": {
+          "type": "string",
+          "description": "Additional details."
+        }
+      }
+    },
+    "certification": {
+      "type": "object",
+      "description": "A certification or completed course.",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "provider",
+        "workload",
+        "issued",
+        "credentialId",
+        "verificationUrl"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Stable identifier of this item within the selected language."
+        },
+        "name": {
+          "type": "string",
+          "description": "Course or certificate name."
+        },
+        "provider": {
+          "type": "string",
+          "description": "Issuing organization."
+        },
+        "workload": {
+          "type": "string",
+          "description": "Course workload."
+        },
+        "issued": {
+          "type": "string",
+          "description": "Localized issue date; only the year in short exports."
+        },
+        "credentialId": {
+          "type": "string",
+          "description": "Credential identifier."
+        },
+        "verificationUrl": {
+          "type": "string",
+          "description": "Absolute link, or an empty string when no link is set."
+        },
+        "imageAssetId": {
+          "type": "string",
+          "description": "Server-hosted certificate image asset identifier."
+        }
+      }
+    },
+    "language": {
+      "type": "object",
+      "description": "A spoken language and proficiency.",
+      "additionalProperties": false,
+      "required": ["id", "name", "proficiency"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Stable identifier of this item within the selected language."
+        },
+        "name": {
+          "type": "string",
+          "description": "Language name."
+        },
+        "proficiency": {
+          "type": "string",
+          "description": "Proficiency level."
+        }
+      }
+    },
+    "skillGroup": {
+      "type": "object",
+      "description": "A skill category.",
+      "additionalProperties": false,
+      "required": ["id", "category", "skills"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Stable identifier of this item within the selected language."
+        },
+        "category": {
+          "type": "string",
+          "description": "Category name."
+        },
+        "skills": {
+          "type": "array",
+          "description": "Skills in display order.",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "earlierExperience": {
+      "type": "object",
+      "description": "A compact older employment entry.",
+      "additionalProperties": false,
+      "required": ["company", "title", "start", "end"],
+      "properties": {
+        "company": {
+          "type": "string",
+          "description": "Company name."
+        },
+        "title": {
+          "type": "string",
+          "description": "Position title."
+        },
+        "start": {
+          "type": "string",
+          "description": "Start year or localized date."
+        },
+        "end": {
+          "type": "string",
+          "description": "End year or localized date."
+        }
+      }
+    }
+  }
+}

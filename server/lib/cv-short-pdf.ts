@@ -1,102 +1,22 @@
 import PDFDocument from 'pdfkit';
-import type {
-  CvExperience,
-  CvExperienceRole,
-  CvLocaleProjection,
-  Locale,
-} from '../../app/types/content';
+import type { CvLocaleProjection, Locale } from '../../app/types/content';
+import {
+  buildShortCvContent,
+  ratioSteps,
+  type Ratios,
+  type ShortCvContent,
+} from './cv-short-content';
 import { getCvDocument, getPublishedCv } from './cv';
 import { cvPdfContactLine, cvPdfFonts, cvPdfSectionLabels } from './cv-pdf';
 
-const cache = new Map<Locale, { revision: number; bytes: Promise<Buffer> }>();
-const primary = /^(Fundraise Up|KIVORK|Leroy Merlin)$/i;
-function selected(job: CvExperience, role: CvExperienceRole, limit: number): string[] {
-  const patterns = /Fundraise/i.test(job.company)
-    ? /Feature Lead|P2P/i.test(role.title)
-      ? [
-          /10\+|10.*P2P|10.*функц/i,
-          /NestJS/i,
-          /Temporal/i,
-          /Claude.*Skills|Skills.*Claude/i,
-          /Vue/i,
-          /Personal Event/i,
-        ]
-      : [
-          /Checkout Modal/i,
-          /DAF|donor.advised/i,
-          /SDK/i,
-          /Rsbuild/i,
-          /standalone|independiente/i,
-          /52/i,
-          /SLO/i,
-        ]
-    : /KIVORK/i.test(job.company)
-      ? [
-          /6.*engineer|6.*инженер|6.*ingenier/i,
-          /30\+/i,
-          /25\s*%/i,
-          /UI.?kit/i,
-          /MobX/i,
-          /CI\/CD/i,
-          /Rsbuild/i,
-        ]
-      : /team lead/i.test(role.title)
-        ? [/9.*engineer|9.*инженер|9.*ingenier/i, /3.*(?:senior|инженер|ingenier)/i, /SSR/i]
-        : [
-            /microfrontend|микрофронтенд/i,
-            /50\s*%/i,
-            /UI.?kit/i,
-            /Lighthouse/i,
-            /80\s*%/i,
-            /Node/i,
-          ];
-  const indexes = new Set<number>();
-  for (const pattern of patterns) {
-    const index = role.achievements.findIndex((value) => pattern.test(value));
-    if (index >= 0) {
-      indexes.add(index);
-    }
-    if (indexes.size >= limit) {
-      break;
-    }
-  }
-  for (let index = 0; indexes.size < Math.min(limit, role.achievements.length); index++) {
-    indexes.add(index);
-  }
-  return [...indexes]
-    .sort((a, b) => a - b)
-    .map((index) => {
-      const value = role.achievements[index]!;
-      if (/Temporal/i.test(value)) {
-        const validationIndex = role.achievements.findIndex((item) => /10.*2[.,]5/.test(item));
-        if (validationIndex >= 0 && !indexes.has(validationIndex)) {
-          return `${value} ${role.achievements[validationIndex]}`;
-        }
-      }
-      return value;
-    });
+interface ShortCvResult {
+  bytes: Buffer;
+  content: ShortCvContent;
 }
-
-type Ratios = readonly [number, number, number];
-const ratioSteps: Ratios[] = Array.from(
-  { length: 16 },
-  (_, step) => [0.9, Math.max(0, 0.75 - step * 0.05), Math.max(0, 0.6 - step * 0.1)] as const,
-);
-function limitFor(job: CvExperience, role: CvExperienceRole, ratios: Ratios): number {
-  const ratio = /Fundraise/i.test(job.company)
-    ? ratios[0]
-    : /KIVORK/i.test(job.company)
-      ? ratios[1]
-      : ratios[2];
-  return role.achievements.length
-    ? Math.max(1, Math.ceil(role.achievements.length * ratio - 1e-9))
-    : 0;
-}
-
-function sentence(value: string): string {
-  return value.match(/^.*?[.!?](?=\s|$)/s)?.[0] ?? value;
-}
+const cache = new Map<Locale, { revision: number; result: Promise<ShortCvResult> }>();
 function render(cv: CvLocaleProjection, ratios: Ratios): Promise<{ bytes: Buffer; pages: number }> {
+  const content = buildShortCvContent(cv, ratios);
+  cv = content.cv;
   const [regular, bold] = cvPdfFonts();
   const doc = new PDFDocument({
     size: 'A4',
@@ -168,28 +88,10 @@ function render(cv: CvLocaleProjection, ratios: Ratios): Promise<{ bytes: Buffer
     text(paragraph, 9.5, 'Regular', '#18252c', 4);
   }
   heading(wording.experience);
-  for (const job of cv.experience.filter((item) => primary.test(item.company))) {
-    const roles = job.roles.length
-      ? job.roles
-      : [
-          {
-            id: job.id,
-            title: job.title,
-            start: job.start,
-            end: job.end,
-            description: job.description,
-            achievements: [],
-          },
-        ];
-    for (const role of roles) {
-      const description = /KIVORK/i.test(job.company)
-        ? role.description
-            .split('\n\n')
-            .slice(1)
-            .filter((paragraph) => !/^(Products|Продукты|Productos):/i.test(paragraph))
-            .join('\n\n')
-        : role.description;
-      const highlights = selected(job, role, limitFor(job, role, ratios));
+  for (const job of cv.experience) {
+    for (const role of job.roles) {
+      const description = role.description;
+      const highlights = role.achievements;
       doc.font('Regular').fontSize(9.5);
       const descriptionHeight = description
         ? doc.heightOfString(description, { width, lineGap: 0.3 }) + 1
@@ -210,7 +112,7 @@ function render(cv: CvLocaleProjection, ratios: Ratios): Promise<{ bytes: Buffer
       }
     }
   }
-  const earlier = cv.experience.filter((item) => !primary.test(item.company));
+  const earlier = content.earlierExperience;
   if (earlier.length) {
     heading(wording.earlier);
     text(
@@ -228,16 +130,10 @@ function render(cv: CvLocaleProjection, ratios: Ratios): Promise<{ bytes: Buffer
     for (const project of cv.projects) {
       keep(26);
       text(project.title, 9.5, 'Bold');
-      text(sentence(project.description), 9.5);
+      text(project.description, 9.5);
     }
   }
-  const groups = cv.skillGroups
-    .filter((group) =>
-      /full.stack|full stack|architecture|архитектур|arquitect|^delivery|^постав|^entrega|ai.assist|ии|ia/i.test(
-        group.category,
-      ),
-    )
-    .slice(0, 4);
+  const groups = cv.skillGroups;
   if (groups.length) {
     heading(labels.skills);
     for (const group of groups) {
@@ -271,13 +167,13 @@ function render(cv: CvLocaleProjection, ratios: Ratios): Promise<{ bytes: Buffer
   doc.end();
   return result;
 }
-export function getShortCvPdf(locale: Locale): Promise<Buffer> {
+function getShortCvResult(locale: Locale): Promise<ShortCvResult> {
   const revision = getCvDocument().revision;
   const previous = cache.get(locale);
   if (previous?.revision === revision) {
-    return previous.bytes;
+    return previous.result;
   }
-  const bytes = (async () => {
+  const result = (async () => {
     const cv = getPublishedCv(locale);
     for (const ratios of ratioSteps) {
       const output = await render(cv, ratios);
@@ -301,18 +197,26 @@ export function getShortCvPdf(locale: Locale): Promise<Buffer> {
             fittedBytes = expanded.bytes;
           }
         }
-        return fittedBytes;
+        return { bytes: fittedBytes, content: buildShortCvContent(cv, fittedRatios) };
       }
     }
     throw new Error(
       'Short CV cannot fit two pages while preserving 90% of the most recent experience.',
     );
   })();
-  cache.set(locale, { revision, bytes });
-  void bytes.catch(() => {
-    if (cache.get(locale)?.bytes === bytes) {
+  cache.set(locale, { revision, result });
+  void result.catch(() => {
+    if (cache.get(locale)?.result === result) {
       cache.delete(locale);
     }
   });
-  return bytes;
+  return result;
+}
+
+export async function getShortCvPdf(locale: Locale): Promise<Buffer> {
+  return (await getShortCvResult(locale)).bytes;
+}
+
+export async function getShortCvContent(locale: Locale): Promise<ShortCvContent> {
+  return (await getShortCvResult(locale)).content;
 }

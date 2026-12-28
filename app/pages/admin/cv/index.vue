@@ -2,6 +2,7 @@
 import LocaleImport from '~/components/admin/cv-import/LocaleImport.vue';
 import BatchImport from '~/components/admin/cv-import/BatchImport.vue';
 import RevisionHistory from '~/components/admin/cv-import/RevisionHistory.vue';
+import CvExport from '~/components/admin/cv-export/CvExport.vue';
 import type { AdminCvResponse } from '~/types/api';
 
 definePageMeta({ layout: 'admin', middleware: 'admin-auth' });
@@ -38,6 +39,7 @@ async function refreshPublished() {
       >
     </p>
     <p class="status" role="status" aria-live="polite">{{ status }}</p>
+    <CvExport />
     <LocaleImport
       :sources="data?.sources"
       :busy="busy"

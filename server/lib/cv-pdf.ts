@@ -75,13 +75,16 @@ export function cvPdfSectionLabels(locale: Locale) {
   };
 }
 
+export function cvPdfContacts(cv: CvLocaleProjection) {
+  return cv.contacts.filter((item) =>
+    /mail|phone|телефон|correo|teléfono|portfolio|портфолио|portafolio|linkedin|github/i.test(
+      item.label,
+    ),
+  );
+}
+
 export function cvPdfContactLine(cv: CvLocaleProjection): string {
-  return cv.contacts
-    .filter((item) =>
-      /mail|phone|телефон|correo|teléfono|portfolio|портфолио|portafolio|linkedin|github/i.test(
-        item.label,
-      ),
-    )
+  return cvPdfContacts(cv)
     .map((item) => item.value.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))
     .join(' | ');
 }
