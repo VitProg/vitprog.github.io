@@ -11,22 +11,21 @@ if (!content.value) {
     statusMessage: 'This project is not available in this language',
   });
 }
-const prefix = computed(() => (props.locale === 'en' ? '' : `/${props.locale}`));
-const path = computed(() => `${prefix.value}/portfolio/${props.page.slug}/`);
+const { siteUrl, homeUrl, portfolioPath, portfolioUrl } = usePublicUrls();
 const availableLocales = computed(() =>
   (['en', 'ru', 'es'] as Locale[]).filter((code) => props.page.locales[code] !== null),
 );
 const langState = useState<Locale[]>('site.availableLocales', () => ['en', 'ru', 'es']);
-if (import.meta.server) {
+if (!props.preview) {
   langState.value = availableLocales.value;
 }
 const hero = computed(() => content.value?.blocks.find((block) => block.type === 'hero'));
 const ogImage = computed(() =>
   hero.value?.type === 'hero' && hero.value.assetId
-    ? `https://vikbite.eu/portfolio-assets/${hero.value.assetId}`
-    : 'https://vikbite.eu/assets/portrait.jpg',
+    ? `${siteUrl}/portfolio-assets/${hero.value.assetId}`
+    : `${siteUrl}/assets/portrait.jpg`,
 );
-const canonical = computed(() => `https://vikbite.eu${path.value}`);
+const canonical = computed(() => portfolioUrl(props.locale, props.page.slug));
 const jsonLd = computed(() =>
   JSON.stringify({
     '@context': 'https://schema.org',
@@ -34,7 +33,7 @@ const jsonLd = computed(() =>
     name: content.value?.title,
     description: content.value?.description,
     url: canonical.value,
-    author: { '@type': 'Person', name: 'Viktor Zhokhov', url: 'https://vikbite.eu/' },
+    author: { '@type': 'Person', name: 'Viktor Zhokhov', url: homeUrl('en') },
   }).replace(/</g, '\\u003c'),
 );
 useSeoMeta({
@@ -54,7 +53,7 @@ useHead(() => ({
     ...availableLocales.value.map((code) => ({
       rel: 'alternate' as const,
       hreflang: code,
-      href: `https://vikbite.eu${code === 'en' ? '' : `/${code}`}/portfolio/${props.page.slug}/`,
+      href: portfolioUrl(code, props.page.slug),
     })),
   ],
   script: [{ type: 'application/ld+json', innerHTML: jsonLd.value }],
@@ -74,7 +73,7 @@ useResponseHeader('Cache-Control').value = props.preview ? 'no-store' : 'no-cach
             : 'Breadcrumb'
       "
     >
-      <NuxtLink :to="`${prefix}/portfolio/`">{{
+      <NuxtLink :to="portfolioPath(locale)">{{
         locale === 'ru' ? 'Портфолио' : locale === 'es' ? 'Portafolio' : 'Portfolio'
       }}</NuxtLink><span aria-hidden="true">/</span><span>{{ content?.title }}</span>
     </nav>

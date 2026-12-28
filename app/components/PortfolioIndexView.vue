@@ -11,7 +11,7 @@ const description = computed(() =>
       ? 'Proyectos seleccionados e ingeniería de producto de Viktor Zhokhov.'
       : 'Selected projects and product engineering work by Viktor Zhokhov.',
 );
-const path = props.locale === 'en' ? '/portfolio/' : `/${props.locale}/portfolio/`;
+const { portfolioPath, portfolioUrl } = usePublicUrls();
 const { data: response, error } = await useFetch<{ pages: PortfolioPageSummary[] }>(
   '/api/public/portfolio',
   { query: { locale: props.locale } },
@@ -20,12 +20,10 @@ if (error.value) {
   throw createError({ statusCode: 503, statusMessage: 'Portfolio is temporarily unavailable' });
 }
 const pages = computed(() => response.value?.pages ?? []);
-const canonical = `https://vikbite.eu${path}`;
+const canonical = portfolioUrl(props.locale);
 const available = ['en', 'ru', 'es'] as const;
 const langState = useState<Locale[]>('site.availableLocales', () => ['en', 'ru', 'es']);
-if (import.meta.server) {
-  langState.value = [...available];
-}
+langState.value = [...available];
 useResponseHeader('Cache-Control').value = 'no-cache';
 useSeoMeta({
   title: `${label.value} — Viktor Zhokhov`,
@@ -43,9 +41,9 @@ useHead({
     ...available.map((locale) => ({
       rel: 'alternate' as const,
       hreflang: locale,
-      href: `https://vikbite.eu${locale === 'en' ? '' : `/${locale}`}/portfolio/`,
+      href: portfolioUrl(locale),
     })),
-    { rel: 'alternate', hreflang: 'x-default', href: 'https://vikbite.eu/portfolio/' },
+    { rel: 'alternate', hreflang: 'x-default', href: portfolioUrl('en') },
   ],
 });
 </script>
@@ -61,11 +59,11 @@ useHead({
       <article v-for="(page, index) in pages" :key="page.id" class="portfolio-index-card reveal">
         <span class="portfolio-number">{{ String(index + 1).padStart(2, '0') }}</span>
         <h2>
-          <NuxtLink :to="`${path}${page.slug}/`">{{ page.title }}</NuxtLink>
+          <NuxtLink :to="portfolioPath(locale, page.slug)">{{ page.title }}</NuxtLink>
         </h2>
         <p class="portfolio-index-role">{{ page.role }}</p>
         <p>{{ page.description }}</p>
-        <NuxtLink class="portfolio-read-more" :to="`${path}${page.slug}/`"
+        <NuxtLink class="portfolio-read-more" :to="portfolioPath(locale, page.slug)"
           >{{ locale === 'ru' ? 'О проекте' : locale === 'es' ? 'Ver proyecto' : 'View project' }}
           <span aria-hidden="true">↗</span></NuxtLink
         >
