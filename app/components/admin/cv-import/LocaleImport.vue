@@ -143,12 +143,6 @@ async function publish(locale: Locale) {
   margin: 0;
 }
 
-.locale-card input[type='file'] {
-  display: block;
-  width: 100%;
-  margin-bottom: 10px;
-}
-
 .locale-card button {
   margin: 7px 8px 0 0;
 }

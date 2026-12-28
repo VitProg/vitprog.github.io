@@ -104,7 +104,7 @@ async function submit(action: 'preview' | 'publish', payload: FormData) {
           :disabled="busy"
           @change="invalidate"
       /></label>
-      <div>
+      <div class="batch-actions">
         <button class="primary" :disabled="busy">Preview all languages</button
         ><button type="button" :disabled="busy || !previewId" @click="publish">
           Publish all languages
@@ -116,3 +116,12 @@ async function submit(action: 'preview' | 'publish', payload: FormData) {
     </form>
   </section>
 </template>
+
+<style scoped>
+.batch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+</style>

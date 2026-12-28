@@ -248,6 +248,45 @@ async function logout() {
   line-height: 1.5;
 }
 
+:where(.admin-shell) .admin-main input[type='file'] {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid #40535a;
+  border-radius: 8px;
+  margin: 7px 0 10px;
+  background: #111b20;
+  color: #aabcb5;
+  font: inherit;
+  font-weight: 400;
+}
+
+:where(.admin-shell) .admin-main input[type='file']::file-selector-button {
+  padding: 9px 13px;
+  border: 1px solid #52676b;
+  border-radius: 6px;
+  margin-right: 12px;
+  background: #26373d;
+  color: #e7f0eb;
+  font: inherit;
+  cursor: pointer;
+}
+
+:where(.admin-shell) .admin-main input[type='file']:not(:disabled)::file-selector-button:hover {
+  border-color: #79d8c5;
+  background: #30474a;
+}
+
+:where(.admin-shell) .admin-main input[type='file']:disabled {
+  opacity: 0.6;
+}
+
+:where(.admin-shell) .admin-main input[type='file']:disabled::file-selector-button {
+  cursor: not-allowed;
+}
+
 :where(.admin-shell) .admin-main .primary {
   border-color: #145144;
   background: #145144;
