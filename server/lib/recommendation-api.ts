@@ -66,6 +66,11 @@ export async function readJsonObject(request: Request): Promise<Record<string, u
 }
 
 export function recommendationInputFrom(value: Record<string, unknown>) {
+  for (const key of ['avatarAssetId', 'authorProfileUrl', 'relationship']) {
+    if (value[key] !== undefined && typeof value[key] !== 'string') {
+      throw new RecommendationValidationError('Invalid author details.');
+    }
+  }
   if (
     typeof value.authorName !== 'string' ||
     typeof value.text !== 'string' ||
@@ -79,6 +84,9 @@ export function recommendationInputFrom(value: Record<string, unknown>) {
     throw new RecommendationValidationError('Recommendation fields have invalid types.');
   }
   return {
+    avatarAssetId: value.avatarAssetId as string | undefined,
+    authorProfileUrl: value.authorProfileUrl as string | undefined,
+    relationship: value.relationship as string | undefined,
     authorName: value.authorName,
     authorRole: value.authorRole as string | null | undefined,
     text: value.text,

@@ -1,9 +1,13 @@
+import { validateCvAssetId } from './cv-media';
 import { randomUUID } from 'node:crypto';
 import { getDb, initDatabase } from './db';
 
 export type RecommendationLocale = 'en' | 'ru' | 'es';
 
 export interface RecommendationInput {
+  avatarAssetId?: string;
+  authorProfileUrl?: string;
+  relationship?: string;
   authorName: string;
   authorRole?: string | null;
   text: string;
@@ -77,6 +81,27 @@ function normalizeLinkedInUrl(rawValue: string): string {
 }
 
 export function normalizeRecommendation(input: RecommendationInput): RecommendationInput {
+  let avatarAssetId: string;
+  try {
+    avatarAssetId = input.avatarAssetId ? validateCvAssetId(input.avatarAssetId) : '';
+  } catch {
+    throw new RecommendationValidationError('Invalid author avatar.');
+  }
+  const authorProfileUrl = input.authorProfileUrl
+    ? normalizeLinkedInUrl(input.authorProfileUrl)
+    : '';
+  if (authorProfileUrl && !new URL(authorProfileUrl).pathname.startsWith('/in/')) {
+    throw new RecommendationValidationError('Use the author LinkedIn profile URL (/in/...).');
+  }
+  if (avatarAssetId && !authorProfileUrl) {
+    throw new RecommendationValidationError('Add the author LinkedIn profile URL for the avatar.');
+  }
+  const relationship = input.relationship?.trim() ?? '';
+  if (relationship.length > 240) {
+    throw new RecommendationValidationError(
+      'Working relationship must be 240 characters or fewer.',
+    );
+  }
   const authorName = input.authorName.normalize('NFKC').trim();
   const authorRole = input.authorRole?.normalize('NFKC').trim() || null;
   const text = input.text.normalize('NFKC').trim();
@@ -102,6 +127,9 @@ export function normalizeRecommendation(input: RecommendationInput): Recommendat
   }
 
   return {
+    avatarAssetId,
+    authorProfileUrl,
+    relationship,
     authorName,
     authorRole,
     text,

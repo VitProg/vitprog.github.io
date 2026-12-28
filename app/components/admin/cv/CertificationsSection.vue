@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ExperienceImageEditor from './ExperienceImageEditor.vue';
 import type { CvLocaleProjection } from '~/types/content';
 import { newCertification } from '~/utils/cv-editor-factories';
 
@@ -13,6 +14,7 @@ const certifications = defineModel<CvLocaleProjection['certifications']>({ requi
       <button type="button" @click="certifications.splice(index, 1)">
         Remove course or certificate
       </button>
+      <ExperienceImageEditor v-model="item.imageAssetId" label="Certificate image" />
       <div class="field-grid">
         <label>Name<input v-model="item.name" /></label>
         <label>Provider<input v-model="item.provider" /></label>

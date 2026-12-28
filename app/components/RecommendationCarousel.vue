@@ -100,7 +100,12 @@ function move(offset: number) {
     </div>
     <blockquote class="recommendation-carousel__quote">“{{ current.text }}”</blockquote>
     <div class="recommendation-carousel__bottom">
-      <div>
+      <RecommendationPerson
+        :name="current.authorName"
+        :asset-id="current.avatarAssetId"
+        :profile-url="current.authorProfileUrl"
+        :relationship="current.relationship"
+      >
         <strong>{{ current.authorName }}</strong><span
           v-if="current.authorRole"
           class="recommendation-carousel__role"
@@ -108,7 +113,7 @@ function move(offset: number) {
         ><a :href="current.linkedinUrl" target="_blank" rel="noopener noreferrer"
           >View LinkedIn recommendation<span class="sr-only"> by {{ current.authorName }}</span></a
         >
-      </div>
+      </RecommendationPerson>
       <div v-if="items.length > 1" class="recommendation-carousel__controls">
         <button type="button" aria-label="Previous recommendation" @click="move(-1)">←</button
         ><button type="button" aria-label="Next recommendation" @click="move(1)">→</button

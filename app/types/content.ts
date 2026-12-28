@@ -51,6 +51,7 @@ export interface CvEducation {
 }
 
 export interface CvCertification {
+  imageAssetId?: string;
   id: string;
   name: string;
   provider: string;
@@ -180,6 +181,9 @@ export interface PortfolioPageSummary {
 }
 
 export interface Recommendation {
+  avatarAssetId?: string;
+  authorProfileUrl?: string;
+  relationship?: string;
   id: string;
   authorName: string;
   authorRole: string | null;

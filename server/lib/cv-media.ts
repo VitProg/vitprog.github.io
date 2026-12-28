@@ -110,3 +110,5 @@ export function experienceAssetIds(experience: CvExperience[]): string[] {
     ])
     .filter(Boolean);
 }
+
+export { asset as validateCvAssetId };

@@ -229,6 +229,19 @@ function projectLinkLabel(link: { label: string; url: string }) {
         <section v-if="cv.certifications.length" id="certifications" class="detail-card reveal">
           <h2>{{ labels.certifications }}</h2>
           <article v-for="item in cv.certifications" :key="item.id" class="detail-entry">
+            <a
+              v-if="item.imageAssetId"
+              :href="`/cv-assets/${item.imageAssetId}`"
+              target="_blank"
+              rel="noopener noreferrer"
+              ><img
+                class="certificate-image"
+                :src="`/cv-assets/${item.imageAssetId}`"
+                :alt="item.name"
+                width="240"
+                height="160"
+                loading="lazy"
+            /></a>
             <h3>{{ item.name }}</h3>
             <p v-if="item.provider">{{ item.provider }}</p>
             <p class="job-meta">
@@ -310,6 +323,12 @@ function projectLinkLabel(link: { label: string; url: string }) {
 </template>
 
 <style scoped>
+.certificate-image {
+  width: min(100%, 240px);
+  height: 160px;
+  object-fit: contain;
+}
+
 .company-heading {
   display: flex;
   align-items: flex-start;

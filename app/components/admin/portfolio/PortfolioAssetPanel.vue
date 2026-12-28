@@ -8,7 +8,7 @@ const emit = defineEmits<{ upload: [event: Event] }>();
     <h2>Screenshot asset library</h2>
     <p>
       Upload raster screenshots (JPEG, PNG, WebP), max 8 MiB each. The returned ID can be used in a
-      hero or gallery block. The file stays in SQLite.
+      hero or gallery block. Images are stored as files on the server.
     </p>
     <form class="upload" @submit.prevent="emit('upload', $event)">
       <input name="image" type="file" accept="image/jpeg,image/png,image/webp" required />

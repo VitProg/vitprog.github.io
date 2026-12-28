@@ -47,7 +47,13 @@ const dateText = (date: string | null) =>
     <ol v-if="items.length" class="recommendation-list">
       <li v-for="item in items" :key="item.id">
         <blockquote>{{ item.text }}</blockquote>
-        <div class="recommendation-author">
+        <RecommendationPerson
+          :name="item.authorName"
+          :asset-id="item.avatarAssetId"
+          :profile-url="item.authorProfileUrl"
+          :relationship="item.relationship"
+          details-class="recommendation-author"
+        >
           <strong>{{ item.authorName }}</strong><span v-if="item.authorRole">{{
             item.authorRole
           }}</span
@@ -55,7 +61,7 @@ const dateText = (date: string | null) =>
           ><a :href="item.linkedinUrl" target="_blank" rel="noopener noreferrer"
             >Original on LinkedIn<span class="sr-only"> by {{ item.authorName }}</span></a
           >
-        </div>
+        </RecommendationPerson>
       </li>
     </ol>
     <p v-else class="empty">Recommendations will appear here soon.</p>

@@ -261,6 +261,17 @@ function renderCv(cv: CvLocaleProjection): Promise<Buffer> {
       if (metadata) {
         text(metadata, 9, muted, 'Regular', 2);
       }
+      if (item.imageAssetId) {
+        text(
+          item.name,
+          9,
+          accent,
+          'Regular',
+          3,
+          0,
+          `https://vikbite.eu/cv-assets/${item.imageAssetId}`,
+        );
+      }
       if (item.verificationUrl) {
         text(labels.verify, 9, accent, 'Regular', 3, 0, item.verificationUrl);
       }

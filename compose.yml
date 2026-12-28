@@ -10,11 +10,12 @@ services:
       HOST: 0.0.0.0
       PORT: 4321
       DATABASE_PATH: /data/vikbite.sqlite
+      ASSET_STORAGE_DIR: /data/uploads
       CV_SEED_DIR: /app/cv
       CV_PDF_FONT: /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
       CV_PDF_FONT_BOLD: /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf
     expose:
-      - "4321"
+      - '4321'
     volumes:
       - /opt/apps/vikbite/data:/data
     networks:

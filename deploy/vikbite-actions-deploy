@@ -200,6 +200,7 @@ import sqlite3
 import sys
 import tempfile
 import time
+import tarfile
 
 source, directory, old_tag = sys.argv[1:]
 db = Path(source)
@@ -227,7 +228,22 @@ with tempfile.TemporaryDirectory(dir=directory) as work:
     snapshot.chmod(0o600)
     destination = Path(directory) / f'{stamp}-{old_tag or "initial"}-{Path(work).name}.sqlite'
     snapshot.rename(destination)
+    uploads = db.parent / 'uploads'
+    archive = destination.with_suffix('.uploads.tar')
+    pending_archive = archive.with_suffix('.tmp')
+    try:
+        with tarfile.open(pending_archive, 'w') as bundle:
+            if uploads.exists():
+                if uploads.is_symlink() or any(item.is_symlink() for item in uploads.rglob('*')):
+                    raise SystemExit('Refusing to back up symlinked uploads.')
+                bundle.add(uploads, arcname='uploads')
+        pending_archive.chmod(0o600)
+        pending_archive.rename(archive)
+    finally:
+        if pending_archive.exists():
+            pending_archive.unlink()
     print(f'Saved SQLite backup to {destination}')
+    print(f'Saved image files to {archive}')
 PY
 
 pending=1

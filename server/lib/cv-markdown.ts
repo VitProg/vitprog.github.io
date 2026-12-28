@@ -1,4 +1,4 @@
-import { readExperienceMedia } from './cv-media';
+import { readExperienceMedia, validateCvAssetId } from './cv-media';
 import type {
   CvCertification,
   CvContact,
@@ -534,6 +534,8 @@ function parseSkills(section: Section): { topSkills: string[]; skillGroups: CvSk
   return { topSkills, skillGroups };
 }
 export function parseLocaleMarkdown(locale: Locale, source: string): CvLocaleProjection {
+  const certificates = source.match(/<!-- cv-certificate-media: ([A-Za-z0-9+/=]+) -->/);
+  source = source.replace(/<!-- cv-certificate-media: [A-Za-z0-9+/=]+ -->/g, '');
   const media = source.match(/<!-- cv-experience-media: ([A-Za-z0-9+/=]+) -->/);
   source = source.replace(/<!-- cv-experience-media: [A-Za-z0-9+/=]+ -->/g, '');
   const parsed = parseNodes(source);
@@ -564,6 +566,15 @@ export function parseLocaleMarkdown(locale: Locale, source: string): CvLocalePro
   };
   if (media?.[1]) {
     readExperienceMedia(projection.experience, media[1]);
+  }
+  if (certificates?.[1]) {
+    const images = JSON.parse(Buffer.from(certificates[1], 'base64').toString('utf8'));
+    if (!Array.isArray(images) || images.length !== projection.certifications.length) {
+      throw new Error('Certificate media does not match the document.');
+    }
+    images.forEach((value, i) => {
+      projection.certifications[i]!.imageAssetId = validateCvAssetId(value);
+    });
   }
   validateProjection(projection);
   return projection;

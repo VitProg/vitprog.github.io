@@ -1,4 +1,4 @@
-import { validateExperienceMedia } from './cv-media';
+import { validateCvAssetId, validateExperienceMedia } from './cv-media';
 import type { CvDocument, CvLocaleProjection, Locale } from '../../app/types/content';
 import { isLocale, locales } from './content-locales';
 
@@ -106,6 +106,9 @@ export function validateProjection(value: unknown): asserts value is CvLocalePro
     }
   }
   for (const item of cv.certifications) {
+    if (item.imageAssetId !== undefined) {
+      validateCvAssetId(item.imageAssetId);
+    }
     checkText(item.id, 'Certification ID', true);
     for (const key of ['name', 'provider', 'workload', 'issued', 'credentialId'] as const) {
       checkText(item[key], `Certification ${key}`);

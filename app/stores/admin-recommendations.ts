@@ -2,6 +2,9 @@ import { defineStore } from 'pinia';
 import { apiErrorMessage } from '~/utils/api-errors';
 
 export interface AdminRecommendation {
+  avatarAssetId?: string;
+  authorProfileUrl?: string;
+  relationship?: string;
   id: string;
   authorName: string;
   authorRole?: string | null;
@@ -13,6 +16,9 @@ export interface AdminRecommendation {
   position?: number;
 }
 export interface RecommendationInput {
+  avatarAssetId: string;
+  authorProfileUrl: string;
+  relationship: string;
   authorName: string;
   authorRole: string;
   text: string;
@@ -21,6 +27,9 @@ export interface RecommendationInput {
   date: string | null;
 }
 const emptyForm = (): RecommendationInput => ({
+  avatarAssetId: '',
+  authorProfileUrl: '',
+  relationship: '',
   authorName: '',
   authorRole: '',
   text: '',
@@ -61,6 +70,9 @@ export const useAdminRecommendationsStore = defineStore('admin-recommendations',
     startEdit(item: AdminRecommendation) {
       this.editing = item.id;
       this.form = {
+        avatarAssetId: item.avatarAssetId ?? '',
+        authorProfileUrl: item.authorProfileUrl ?? '',
+        relationship: item.relationship ?? '',
         authorName: item.authorName,
         authorRole: item.authorRole ?? '',
         text: item.text,

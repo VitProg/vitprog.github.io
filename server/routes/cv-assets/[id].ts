@@ -1,6 +1,7 @@
 import { getAdminIdentity } from '../../lib/admin-auth';
 import { getCvDocument } from '../../lib/cv';
 import { experienceAssetIds } from '../../lib/cv-media';
+import { listPublishedRecommendations } from '../../lib/recommendations';
 import { getPortfolioAsset } from '../../lib/portfolio';
 import { webRequest } from '../../lib/runtime';
 
@@ -8,10 +9,16 @@ export default defineEventHandler((event) => {
   const id = getRouterParam(event, 'id') ?? '';
   const request = webRequest(event);
   const admin = Boolean(getAdminIdentity(request));
-  const referenced = Object.values(getCvDocument().content.locales).some((locale) =>
-    experienceAssetIds(locale.experience).includes(id),
+  const referenced = Object.values(getCvDocument().content.locales).some(
+    (locale) =>
+      experienceAssetIds(locale.experience).includes(id) ||
+      locale.certifications.some((item) => item.imageAssetId === id),
   );
-  if (!referenced && !admin) {
+  if (
+    !referenced &&
+    !admin &&
+    !listPublishedRecommendations().some((item) => item.avatarAssetId === id)
+  ) {
     throw createError({ statusCode: 404 });
   }
   const image = getPortfolioAsset(id, true);

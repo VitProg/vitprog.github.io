@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ExperienceImageEditor from '~/components/admin/cv/ExperienceImageEditor.vue';
 import { storeToRefs } from 'pinia';
 import { useAdminRecommendationsStore } from '~/stores/admin-recommendations';
 definePageMeta({ layout: 'admin', middleware: 'admin-auth' });
@@ -22,6 +23,20 @@ function save(event: Event) {
     <p v-if="message" class="status" role="status">{{ message }}</p>
     <form class="admin-card" @submit="save">
       <h2>{{ editing ? 'Edit recommendation' : 'Add recommendation' }}</h2>
+      <ExperienceImageEditor v-model="form.avatarAssetId" label="Author avatar" />
+      <label
+        >Author LinkedIn profile URL<input
+          v-model="form.authorProfileUrl"
+          :required="Boolean(form.avatarAssetId)"
+          type="url"
+          placeholder="https://www.linkedin.com/in/..."
+      /></label>
+      <label
+        >Working relationship (optional)<input
+          v-model="form.relationship"
+          maxlength="240"
+          placeholder="Worked together on the same team"
+      /></label>
       <label>Author name<input v-model="form.authorName" required maxlength="140" /></label>
       <label>Role and company (optional)<input v-model="form.authorRole" maxlength="240" /></label>
       <div class="rec-grid">

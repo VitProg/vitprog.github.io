@@ -1,3 +1,4 @@
+import { readAssetFile, writeAssetFile } from './asset-files';
 import { randomUUID } from 'node:crypto';
 import { getDb, initDatabase } from './db';
 import type { Locale, PortfolioPage, PortfolioPageSummary } from '../../app/types/content';
@@ -78,6 +79,24 @@ function ensurePortfolioTables(): void {
     );
     CREATE INDEX IF NOT EXISTS portfolio_revisions_page_idx ON portfolio_revisions(page_id, created_at DESC);
   `);
+  // Write and verify each file before removing its legacy BLOB. A restart can
+  // safely resume this migration using the unchanged asset IDs and URLs.
+  const db = getDb();
+  const legacyRows = db
+    .prepare('SELECT id FROM portfolio_assets WHERE length(bytes) > 0')
+    .all() as Array<{ id: string }>;
+  for (const { id } of legacyRows) {
+    const row = db.prepare('SELECT bytes, checksum FROM portfolio_assets WHERE id = ?').get(id) as {
+      bytes: Buffer;
+      checksum: string;
+    };
+    writeAssetFile(id, row.bytes, row.checksum);
+    readAssetFile(id, row.checksum);
+    db.prepare('UPDATE portfolio_assets SET bytes = zeroblob(0) WHERE id = ? AND checksum = ?').run(
+      id,
+      row.checksum,
+    );
+  }
   portfolioTablesReady = true;
 }
 
@@ -374,6 +393,7 @@ export function storePortfolioAsset(
   actorEmail: string,
 ): void {
   ensurePortfolioTables();
+  writeAssetFile(asset.id, asset.bytes, asset.checksum);
   getDb()
     .prepare(
       `INSERT INTO portfolio_assets (id, mime_type, original_name, width, height, byte_size, checksum, bytes, created_at, actor_email)
@@ -387,7 +407,7 @@ export function storePortfolioAsset(
       asset.height,
       asset.byteSize,
       asset.checksum,
-      asset.bytes,
+      Buffer.alloc(0),
       new Date().toISOString(),
       actorEmail,
     );
@@ -414,7 +434,7 @@ export function getPortfolioAsset(id: string, preview = false): PortfolioAsset |
         bytes: Buffer;
       }
     | undefined;
-  return row ?? null;
+  return row ? { ...row, bytes: readAssetFile(row.id, row.checksum) } : null;
 }
 
 export function portfolioAssetMetadata(id: string): Omit<PortfolioAsset, 'bytes'> | null {

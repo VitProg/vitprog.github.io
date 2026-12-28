@@ -1,4 +1,4 @@
-import { normalizeExperienceMedia, serializeExperienceMedia } from './cv-media';
+import { normalizeExperienceMedia, serializeExperienceMedia, validateCvAssetId } from './cv-media';
 import type {
   CvCertification,
   CvContact,
@@ -146,6 +146,9 @@ function validateProjection(locale: Locale, value: unknown): CvLocaleProjection 
         issued: text(x.issued, 'Certification issue date'),
         credentialId: text(x.credentialId, 'Certification credential ID'),
         verificationUrl: url(x.verificationUrl, 'Certification verification URL'),
+        ...(x.imageAssetId !== undefined
+          ? { imageAssetId: validateCvAssetId(x.imageAssetId) }
+          : {}),
       };
     },
   );
@@ -364,6 +367,10 @@ function serialize(projection: CvLocaleProjection): string {
     ),
   );
   out.push('', serializeExperienceMedia(projection.experience));
+  out.push(
+    '',
+    `<!-- cv-certificate-media: ${Buffer.from(JSON.stringify(projection.certifications.map((item) => item.imageAssetId ?? ''))).toString('base64')} -->`,
+  );
   const markdown = `${out
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')

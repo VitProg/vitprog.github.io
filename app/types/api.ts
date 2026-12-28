@@ -39,6 +39,9 @@ export interface CvEditorPublishResponse {
 }
 
 export interface AdminRecommendationItem {
+  avatarAssetId?: string;
+  authorProfileUrl?: string;
+  relationship?: string;
   id: string;
   authorName: string;
   authorRole: string | null;
