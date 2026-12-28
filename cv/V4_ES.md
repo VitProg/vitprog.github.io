@@ -19,7 +19,7 @@ Paterna (Valencia), España · Contratos B2B en remoto en todo el mundo · Emple
 
 Senior Product Engineer y Feature Lead con más de 15 años de experiencia en desarrollo full stack. Llevo funcionalidades de producto desde el análisis inicial y el diseño técnico hasta su lanzamiento y soporte en producción. Desarrollo interfaces con React, API y procesos en segundo plano con Node.js/NestJS.
 
-En Fundraise Up amplié un workflow de Temporal para tareas de programación con IA y creé Skills de Claude Code que adoptó el equipo de captación de fondos entre particulares (peer-to-peer fundraising). También aceleré 8 veces las compilaciones de CI de Checkout.
+Creo herramientas de IA y automatizo los flujos de desarrollo. En Fundraise Up, amplié un pipeline de desarrollo con IA basado en Temporal y creé Claude Code Skills adoptadas por el equipo de P2P. También aceleré las compilaciones de CI de Checkout 8 veces.
 
 Vivo en Valencia, España. Busco contratos B2B en remoto con empresas de cualquier país, empleo por cuenta ajena en remoto desde España y puestos híbridos en Valencia.
 

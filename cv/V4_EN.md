@@ -19,7 +19,7 @@ Paterna (Valencia), Spain · Worldwide remote B2B · Remote employment in Spain 
 
 Senior Product Engineer and Feature Lead with 15+ years in full-stack development. I lead product features from discovery and technical design through release and production support. I build React interfaces, Node.js/NestJS APIs and background workers.
 
-At Fundraise Up, I extended a Temporal workflow for AI coding tasks and built Claude Code Skills adopted by the peer-to-peer fundraising team. I also made Checkout CI builds 8× faster.
+I build AI tooling and automate development workflows. At Fundraise Up, I extended a Temporal-based AI coding pipeline and built Claude Code Skills adopted by the P2P team. I also made Checkout CI builds 8× faster.
 
 Based in Valencia, Spain. Open to remote B2B contracts worldwide, remote employment from Spain, and hybrid roles in Valencia.
 
