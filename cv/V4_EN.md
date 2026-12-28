@@ -44,10 +44,11 @@ Led peer-to-peer fundraising (P2P) features from discovery to release with Produ
 - Turned specs into tasks for the AI pipeline and verified the output with Playwright, staging checks and demos.
 - Managed 2–3 features in parallel, each delivered in 2–3-week cycles during peak periods.
 - Weekly support rotation: Sentry, up to ~20 requests/day and cross-team code owner reviews.
+- Built Vue.js dashboard controls and settings for P2P fundraising features.
 
 #### Full Stack Engineer / Checkout · Jun 2025 – Jun 2026
 
-Developed payment flows, recurring donations, upsells and A/B experiments across the donor journey.
+Developed React-based payment flows, recurring donations, upsells and A/B experiments, Vue.js dashboard controls and settings, and backend services with Node.js/NestJS.
 
 - Led Checkout Modal delivery for the P2P pilot, coordinating with P2P and partner teams through launch.
 - Built ~10 A/B experiments; rolled out successful variants and removed unsuccessful code.
@@ -61,8 +62,6 @@ Developed payment flows, recurring donations, upsells and A/B experiments across
 - Defined Checkout performance SLOs and built Grafana dashboards for custom metrics.
 - Designed the Checkout integration for donor-advised fund (DAF) payments.
 - Daily support rotation: Sentry, alerts, flaky tests, performance and code owner reviews.
-
-Across both roles, built Vue.js dashboard controls and settings for P2P fundraising and Checkout.
 
 Technologies: TypeScript, React, Vue.js, Node.js, NestJS, MongoDB, Kafka, message queues, Temporal, Amazon S3, Playwright, Rsbuild, Kibana.
 

@@ -44,10 +44,11 @@ Lideré funcionalidades P2P desde el análisis inicial hasta el lanzamiento, jun
 - Convertí especificaciones en tareas para el pipeline de IA y verifiqué los resultados con Playwright, staging y demos.
 - En periodos de mayor actividad, gestioné 2–3 funcionalidades en paralelo, con ciclos de entrega de 2–3 semanas.
 - Realicé turnos semanales de soporte: Sentry, hasta unas 20 consultas al día y revisión de PR de otros equipos como code owner.
+- Desarrollé controles y ajustes de dashboards con Vue.js para funcionalidades de captación P2P.
 
 #### Full Stack Engineer / Checkout · jun 2025 – jun 2026
 
-Desarrollé flujos de pago, donaciones recurrentes, ventas adicionales y experimentos A/B a lo largo del proceso de donación.
+Desarrollé flujos de pago, donaciones recurrentes, ventas adicionales y experimentos A/B con React, controles y ajustes de dashboards con Vue.js y servicios backend con Node.js/NestJS.
 
 - Lideré la entrega de Checkout Modal para el piloto P2P, coordinándome con P2P y los equipos implicados hasta el lanzamiento.
 - Implementé unos 10 experimentos A/B: desplegamos las variantes ganadoras y eliminamos el código de las descartadas.
@@ -61,8 +62,6 @@ Desarrollé flujos de pago, donaciones recurrentes, ventas adicionales y experim
 - Definí SLO de rendimiento para Checkout y creé dashboards de Grafana con métricas propias.
 - Diseñé la integración de pagos mediante donor-advised funds (DAF).
 - Realicé turnos diarios de soporte: Sentry, alertas, pruebas inestables, rendimiento y revisión de PR como code owner.
-
-En ambos puestos desarrollé controles y ajustes de dashboards con Vue.js para la captación P2P y Checkout.
 
 Tecnologías: TypeScript, React, Vue.js, Node.js, NestJS, MongoDB, Kafka, colas de mensajes, Temporal, Amazon S3, Playwright, Rsbuild, Kibana.
 
