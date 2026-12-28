@@ -172,7 +172,9 @@ function render(cv: CvLocaleProjection, ratios: Ratios): Promise<{ bytes: Buffer
     .join(' | ');
   text(contactLine, 8.5, 'Regular', '#006a70', 2);
   heading(wording.summary);
-  text(cv.about[0] ?? '');
+  for (const paragraph of cv.about) {
+    text(paragraph);
+  }
   heading(wording.experience);
   for (const job of cv.experience.filter((item) => primary.test(item.company))) {
     const roles = job.roles.length
