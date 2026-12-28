@@ -165,7 +165,7 @@ function render(cv: CvLocaleProjection, ratios: Ratios): Promise<{ bytes: Buffer
   text(cvPdfContactLine(cv), 8.5, 'Regular', '#006a70', 2);
   heading(wording.summary);
   for (const paragraph of cv.about) {
-    text(paragraph);
+    text(paragraph, 9.5, 'Regular', '#18252c', 4);
   }
   heading(wording.experience);
   for (const job of cv.experience.filter((item) => primary.test(item.company))) {

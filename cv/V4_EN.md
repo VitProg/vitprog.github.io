@@ -35,7 +35,7 @@ Led peer-to-peer fundraising (P2P) features from discovery to release with Produ
 
 - Delivered 10+ P2P features with the team across onboarding, campaigns and donor experience.
 - Extended a Temporal workflow to orchestrate AI coding tasks, automated checks and PR creation.
-- Validated an end-to-end pipeline run: 10 linked implementation tasks in ~2.5 hours.
+- Validated an end-to-end AI coding pipeline run: 10 linked implementation tasks completed in ~2.5 hours.
 - Built Claude Code Skills for development, review and testing, adopted across the P2P team.
 - Built Node.js/NestJS workers to generate fundraising pages and publish them to S3, send emails, and recalculate counters in response to MongoDB change events.
 - Improved AI-assisted workflows, helping the team deliver features an estimated 5× faster.

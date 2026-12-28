@@ -35,7 +35,7 @@ Lideré funcionalidades P2P desde el análisis inicial hasta el lanzamiento, jun
 
 - Entregué junto con el equipo más de 10 funcionalidades P2P de onboarding, campañas y experiencia del donante.
 - Amplié un workflow de Temporal para orquestar tareas de programación con IA, comprobaciones automáticas y creación de pull requests.
-- Validé una ejecución completa del pipeline: 10 tareas de implementación vinculadas en unas 2,5 horas.
+- Validé una ejecución completa del pipeline de desarrollo con IA: 10 tareas de implementación vinculadas completadas en unas 2,5 horas.
 - Creé Skills de Claude Code para desarrollo, revisión y pruebas; las adoptó todo el equipo P2P.
 - Desarrollé workers con Node.js/NestJS para generar páginas de captación y publicarlas en S3, enviar correos y recalcular contadores ante eventos de cambio en MongoDB.
 - Mejoré los flujos de desarrollo con IA; estimo que el equipo llegó a entregar funcionalidades 5 veces más rápido.
