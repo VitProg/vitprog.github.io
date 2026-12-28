@@ -1,3 +1,4 @@
+import { validateExperienceMedia } from './cv-media';
 import type { CvDocument, CvLocaleProjection, Locale } from '../../app/types/content';
 import { isLocale, locales } from './content-locales';
 
@@ -67,6 +68,7 @@ export function validateProjection(value: unknown): asserts value is CvLocalePro
     checkText(contact.label, `Contact ${i + 1} label`, true);
     checkText(contact.value, `Contact ${i + 1} value`, true);
   }
+  validateExperienceMedia(cv.experience);
   for (const [i, job] of cv.experience.entries()) {
     checkText(job.id, 'Experience ID', true);
     for (const key of ['title', 'employmentType', 'start', 'end', 'location', 'domain'] as const) {

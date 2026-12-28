@@ -186,8 +186,34 @@ function renderCv(cv: CvLocaleProjection): Promise<Buffer> {
       for (const achievement of role.achievements) {
         bullet(achievement);
       }
+      for (const material of role.materials ?? []) {
+        const target = material.url || (material.assetId ? `/cv-assets/${material.assetId}` : '');
+        const link = target ? new URL(target, 'https://vikbite.eu').href : undefined;
+        text(
+          [material.title, material.caption].filter(Boolean).join(' — '),
+          9,
+          accent,
+          'Regular',
+          2,
+          0,
+          link,
+        );
+      }
     }
 
+    for (const material of job.materials ?? []) {
+      const target = material.url || (material.assetId ? `/cv-assets/${material.assetId}` : '');
+      const link = target ? new URL(target, 'https://vikbite.eu').href : undefined;
+      text(
+        [material.title, material.caption].filter(Boolean).join(' — '),
+        9,
+        accent,
+        'Regular',
+        2,
+        0,
+        link,
+      );
+    }
     if (job.technologies.length) {
       text(`${labels.technologies}: ${job.technologies.join(', ')}`, 9, muted, 'Regular', 5);
     }

@@ -7,7 +7,16 @@ export interface CvContact {
   url?: string;
 }
 
+export interface CvExperienceMaterial {
+  id: string;
+  assetId: string;
+  title: string;
+  caption: string;
+  url: string;
+}
+
 export interface CvExperienceRole {
+  materials?: CvExperienceMaterial[];
   id: string;
   title: string;
   start: string;
@@ -17,6 +26,8 @@ export interface CvExperienceRole {
 }
 
 export interface CvExperience {
+  logoAssetId?: string;
+  materials?: CvExperienceMaterial[];
   id: string;
   company: string;
   title: string;

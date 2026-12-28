@@ -1,3 +1,4 @@
+import { normalizeExperienceMedia, serializeExperienceMedia } from './cv-media';
 import type {
   CvCertification,
   CvContact,
@@ -104,6 +105,7 @@ function validateProjection(locale: Locale, value: unknown): CvLocaleProjection 
       technologies: strings(x.technologies, 'Experience technologies'),
     };
   });
+  normalizeExperienceMedia(experience, input.experience);
   const projects = list(input.projects, 'Projects').map((raw, i): CvProject => {
     const x = record(raw, `Project ${i + 1}`);
     const links = list(x.links, `Project ${i + 1} links`).map((linkRaw, j) => {
@@ -361,6 +363,7 @@ function serialize(projection: CvLocaleProjection): string {
       (group) => `- ${escapeText(group.category)}: ${group.skills.map(escapeText).join(', ')}`,
     ),
   );
+  out.push('', serializeExperienceMedia(projection.experience));
   const markdown = `${out
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')

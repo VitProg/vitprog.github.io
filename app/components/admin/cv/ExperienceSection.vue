@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ExperienceImageEditor from './ExperienceImageEditor.vue';
+import ExperienceMaterialsEditor from './ExperienceMaterialsEditor.vue';
 import type { CvLocaleProjection } from '~/types/content';
 import { newRole, newExperience } from '~/utils/cv-editor-factories';
 
@@ -24,6 +26,8 @@ const experience = defineModel<CvLocaleProjection['experience']>({ required: tru
         </label>
       </div>
 
+      <ExperienceImageEditor v-model="job.logoAssetId" label="Company logo" />
+      <ExperienceMaterialsEditor v-model="job.materials" />
       <AdminStringListEditor
         v-model="job.technologies"
         label="Technologies"
@@ -55,6 +59,7 @@ const experience = defineModel<CvLocaleProjection['experience']>({ required: tru
           </button>
         </div>
         <button type="button" @click="role.achievements.push('')">Add achievement</button>
+        <ExperienceMaterialsEditor v-model="role.materials" />
       </section>
       <button type="button" @click="job.roles.push(newRole())">Add position</button>
     </article>

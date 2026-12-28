@@ -1,3 +1,4 @@
+import { readExperienceMedia } from './cv-media';
 import type {
   CvCertification,
   CvContact,
@@ -533,6 +534,8 @@ function parseSkills(section: Section): { topSkills: string[]; skillGroups: CvSk
   return { topSkills, skillGroups };
 }
 export function parseLocaleMarkdown(locale: Locale, source: string): CvLocaleProjection {
+  const media = source.match(/<!-- cv-experience-media: ([A-Za-z0-9+/=]+) -->/);
+  source = source.replace(/<!-- cv-experience-media: [A-Za-z0-9+/=]+ -->/g, '');
   const parsed = parseNodes(source);
   const sections = parsed.sections;
   const education = parseEducation(requireSection(sections, 'education'));
@@ -559,6 +562,9 @@ export function parseLocaleMarkdown(locale: Locale, source: string): CvLocalePro
     topSkills: skills.topSkills,
     skillGroups: skills.skillGroups,
   };
+  if (media?.[1]) {
+    readExperienceMedia(projection.experience, media[1]);
+  }
   validateProjection(projection);
   return projection;
 }

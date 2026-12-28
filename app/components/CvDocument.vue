@@ -145,9 +145,20 @@ function projectLinkLabel(link: { label: string; url: string }) {
         <div class="timeline">
           <article v-for="job in cv.experience" :key="job.id" class="job reveal">
             <header class="job-heading">
-              <div>
-                <h3>{{ job.company }}</h3>
-                <p v-if="job.title" class="job-title">{{ job.title }}</p>
+              <div class="company-heading">
+                <img
+                  v-if="job.logoAssetId"
+                  class="company-logo"
+                  :src="`/cv-assets/${job.logoAssetId}`"
+                  :alt="job.company"
+                  width="56"
+                  height="56"
+                  loading="lazy"
+                />
+                <div>
+                  <h3>{{ job.company }}</h3>
+                  <p v-if="job.title" class="job-title">{{ job.title }}</p>
+                </div>
               </div>
               <p v-if="experienceMeta(job)" class="job-meta">{{ experienceMeta(job) }}</p>
             </header>
@@ -168,7 +179,9 @@ function projectLinkLabel(link: { label: string; url: string }) {
                   {{ achievement }}
                 </li>
               </ul>
+              <CvExperienceMaterials :items="role.materials" />
             </section>
+            <CvExperienceMaterials :items="job.materials" />
             <p v-if="job.technologies.length" class="technology-line">
               <strong>{{ labels.technologies }}:</strong> {{ job.technologies.join(', ') }}
             </p>
@@ -295,3 +308,22 @@ function projectLinkLabel(link: { label: string; url: string }) {
     </div>
   </main>
 </template>
+
+<style scoped>
+.company-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.company-logo {
+  flex: 0 0 56px;
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  padding: 4px;
+}
+</style>
