@@ -9,11 +9,14 @@ export const useAdminCvEditorStore = defineStore('admin-cv-editor', {
     baseRevision: 0,
     previewId: '',
     previewLinks: [] as Array<{ locale: Locale; url: string }>,
-    busy: false,
+    previewing: false,
+    publishing: false,
+    signingOut: false,
     status: 'Make a preview before publishing.',
     version: 0,
   }),
   getters: {
+    locked: (state) => state.publishing || state.signingOut,
     dirty: (state) =>
       Boolean(
         state.projection &&
@@ -29,9 +32,13 @@ export const useAdminCvEditorStore = defineStore('admin-cv-editor', {
       this.baseRevision = revision;
       this.previewId = '';
       this.previewLinks = [];
-      this.busy = false;
+      this.previewing = false;
+      this.publishing = false;
       this.status = 'Make a preview before publishing.';
       this.version = 0;
+    },
+    confirmDiscard(prompt: string) {
+      return !this.dirty || window.confirm(prompt);
     },
     invalidatePreview() {
       this.version += 1;
@@ -44,7 +51,8 @@ export const useAdminCvEditorStore = defineStore('admin-cv-editor', {
       this.projection = null;
       this.previewId = '';
       this.previewLinks = [];
-      this.busy = false;
+      this.previewing = false;
+      this.publishing = false;
       this.status = '';
       this.version = 0;
     },

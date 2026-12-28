@@ -22,10 +22,24 @@ const active = computed(() =>
         ? 'portfolio'
         : 'home',
 );
+
+const editor = useAdminCvEditorStore();
+const logoutError = ref('');
 async function logout() {
-  useAdminCvEditorStore().clear();
-  await $fetch('/api/admin/auth/logout', { method: 'POST' });
-  await navigateTo('/admin/login');
+  if (editor.locked || !editor.confirmDiscard('Discard your unsaved CV edits and sign out?')) {
+    return;
+  }
+  editor.signingOut = true;
+  logoutError.value = '';
+  try {
+    await $fetch('/api/admin/auth/logout', { method: 'POST' });
+    editor.clear();
+    await navigateTo('/admin/login');
+  } catch {
+    logoutError.value = 'Could not sign out. Please try again.';
+  } finally {
+    editor.signingOut = false;
+  }
 }
 </script>
 
@@ -43,11 +57,16 @@ async function logout() {
         >
       </nav>
       <div class="account">
-        <span class="email">{{ identity?.email }}</span><button type="button" @click="logout">
+        <span class="email">{{ identity?.email }}</span><button
+          :disabled="editor.locked"
+          type="button"
+          @click="logout"
+        >
           Sign out
         </button>
       </div>
     </header>
+    <p v-if="logoutError" role="alert">{{ logoutError }}</p>
     <slot />
   </div>
 </template>
@@ -69,7 +88,7 @@ async function logout() {
   box-sizing: border-box;
 }
 
-.admin-header {
+:where(.admin-shell) .admin-header {
   position: relative;
   z-index: 5;
   display: flex;
@@ -81,19 +100,19 @@ async function logout() {
   background: #1b272d;
 }
 
-.admin-header a {
+:where(.admin-shell) .admin-header a {
   color: inherit;
   text-decoration: none;
 }
 
-.brand {
+:where(.admin-shell) .brand {
   flex: 0 0 auto;
   font-size: 17px;
   font-weight: 750;
   letter-spacing: -0.03em;
 }
 
-.brand span {
+:where(.admin-shell) .brand span {
   margin-left: 5px;
   color: #9aafa8;
   font-size: 13px;
@@ -101,37 +120,37 @@ async function logout() {
   letter-spacing: 0;
 }
 
-.admin-header nav {
+:where(.admin-shell) .admin-header nav {
   display: flex;
   align-items: center;
   gap: 4px;
 }
 
-.admin-header nav a {
+:where(.admin-shell) .admin-header nav a {
   padding: 9px 11px;
   border-radius: 7px;
   color: #b7c8c1;
   white-space: nowrap;
 }
 
-.admin-header nav a:hover,
-.admin-header nav a[aria-current='page'] {
+:where(.admin-shell) .admin-header nav a:hover,
+:where(.admin-shell) .admin-header nav a[aria-current='page'] {
   background: #26373d;
   color: #e7f0eb;
 }
 
-.admin-header nav a[aria-current='page'] {
+:where(.admin-shell) .admin-header nav a[aria-current='page'] {
   box-shadow: inset 0 -2px #79d8c5;
 }
 
-.account {
+:where(.admin-shell) .account {
   display: flex;
   align-items: center;
   gap: 14px;
   margin-left: auto;
 }
 
-.email {
+:where(.admin-shell) .email {
   max-width: 230px;
   overflow: hidden;
   color: #9fb2ab;
@@ -169,33 +188,33 @@ async function logout() {
   outline-offset: 3px;
 }
 
-.admin-main {
+:where(.admin-shell) .admin-main {
   width: min(calc(100% - 40px), 1060px);
   margin: 42px auto 80px;
 }
 
-.admin-main h1 {
+:where(.admin-shell) .admin-main h1 {
   margin: 0 0 8px;
   font-size: clamp(2rem, 5vw, 3rem);
   letter-spacing: -0.04em;
 }
 
-.admin-main h2 {
+:where(.admin-shell) .admin-main h2 {
   margin: 0 0 14px;
   font-size: 1.25rem;
 }
 
-.admin-main h3 {
+:where(.admin-shell) .admin-main h3 {
   margin: 0 0 10px;
 }
 
-.admin-main p,
-.muted {
+:where(.admin-shell) .admin-main p,
+:where(.admin-shell) .muted {
   color: #aabcb5;
   line-height: 1.5;
 }
 
-.admin-card {
+:where(.admin-shell) .admin-card {
   margin-top: 24px;
   padding: 24px;
   border: 1px solid #33444a;
@@ -203,16 +222,16 @@ async function logout() {
   background: #1b272d;
 }
 
-.admin-main label {
+:where(.admin-shell) .admin-main label {
   display: block;
   margin: 14px 0 7px;
   font-size: 0.9rem;
   font-weight: 650;
 }
 
-.admin-main input:not([type='file']),
-.admin-main textarea,
-.admin-main select {
+:where(.admin-shell) .admin-main input:not([type='file']),
+:where(.admin-shell) .admin-main textarea,
+:where(.admin-shell) .admin-main select {
   width: 100%;
   min-width: 0;
   padding: 11px 12px;
@@ -223,56 +242,56 @@ async function logout() {
   font: inherit;
 }
 
-.admin-main textarea {
+:where(.admin-shell) .admin-main textarea {
   min-height: 100px;
   resize: vertical;
   line-height: 1.5;
 }
 
-.admin-main .primary {
+:where(.admin-shell) .admin-main .primary {
   border-color: #145144;
   background: #145144;
   color: white;
 }
 
-.status {
+:where(.admin-shell) .status {
   min-height: 1.5em;
   color: #aabcb5;
 }
 
-.admin-main a {
+:where(.admin-shell) .admin-main a {
   color: #79d8c5;
 }
 
 @media (width <= 760px) {
-  .admin-header {
+  :where(.admin-shell) .admin-header {
     flex-wrap: wrap;
     gap: 8px 18px;
     padding: 12px 18px;
   }
 
-  .admin-header nav {
+  :where(.admin-shell) .admin-header nav {
     order: 3;
     width: 100%;
     overflow-x: auto;
   }
 
-  .account {
+  :where(.admin-shell) .account {
     gap: 8px;
   }
 
-  .email {
+  :where(.admin-shell) .email {
     max-width: 130px;
   }
 }
 
 @media (width <= 520px) {
-  .admin-main {
+  :where(.admin-shell) .admin-main {
     width: min(calc(100% - 28px), 1060px);
     margin-top: 30px;
   }
 
-  .admin-card {
+  :where(.admin-shell) .admin-card {
     padding: 18px;
   }
 }

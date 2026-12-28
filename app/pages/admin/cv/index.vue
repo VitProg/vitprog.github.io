@@ -17,72 +17,63 @@ const selectedFiles = reactive<Record<string, File | undefined>>({});
 const batchPreviewId = ref('');
 const batchPreviewUrls = ref<string[]>([]);
 const batchFiles = reactive<Record<string, File | undefined>>({});
-async function upload(event: Event, locale: string, action: 'preview' | 'publish') {
+
+async function previewLocale(event: Event, locale: string) {
   const form = event.target as HTMLFormElement;
   const file = (form.elements.namedItem('file') as HTMLInputElement).files?.[0];
   if (!file) {
     return;
   }
   selectedFiles[locale] = file;
-  if (action === 'publish' && !window.confirm(`Publish the ${locale.toUpperCase()} CV update?`)) {
-    return;
-  }
   const payload = new FormData();
   payload.set('locale', locale);
   payload.set('file', file);
-  if (action === 'publish') {
-    payload.set('previewId', previewIds[locale] ?? '');
-  }
   busy.value = true;
-  status.value = action === 'preview' ? 'Preparing preview…' : 'Publishing…';
+  status.value = 'Preparing preview…';
   try {
-    const result = await $fetch<CvActionResponse>(`/api/admin/cv/${action}`, {
+    const result = await $fetch<CvActionResponse>('/api/admin/cv/preview', {
       method: 'POST',
       body: payload,
     });
-    if (action === 'preview') {
-      previewIds[locale] = result.previewId ?? '';
-      previewUrls[locale] = (result.previews ?? []).map((preview) => preview.url);
-      status.value = `${result.changedBlockCount ?? 0} changed blocks. Preview is ready.`;
-    } else {
-      status.value = result.cacheWarning ?? `Published revision ${result.revision}.`;
-      await refresh();
-    }
+    previewIds[locale] = result.previewId ?? '';
+    previewUrls[locale] = (result.previews ?? []).map((preview) => preview.url);
+    status.value = `${result.changedBlockCount ?? 0} changed blocks. Preview is ready.`;
   } catch (error: unknown) {
     status.value = apiErrorMessage(error, 'Operation failed.');
   } finally {
     busy.value = false;
   }
 }
-function publishLocale(locale: string) {
+
+async function publishLocale(locale: string) {
   const file = selectedFiles[locale];
-  if (!file || !previewIds[locale]) {
+  const previewId = previewIds[locale];
+  if (!file || !previewId) {
     return;
   }
   if (!window.confirm(`Publish the ${locale.toUpperCase()} CV update?`)) {
     return;
   }
-  void (async () => {
-    busy.value = true;
-    status.value = 'Publishing…';
-    const payload = new FormData();
-    payload.set('locale', locale);
-    payload.set('file', file);
-    payload.set('previewId', previewIds[locale]!);
-    try {
-      const result = await $fetch<CvActionResponse>('/api/admin/cv/publish', {
-        method: 'POST',
-        body: payload,
-      });
-      status.value = result.cacheWarning ?? `Published revision ${result.revision}.`;
-      await refresh();
-    } catch (error: unknown) {
-      status.value = apiErrorMessage(error, 'Could not publish CV.');
-    } finally {
-      busy.value = false;
-    }
-  })();
+  busy.value = true;
+  status.value = 'Publishing…';
+  const payload = new FormData();
+  payload.set('locale', locale);
+  payload.set('file', file);
+  payload.set('previewId', previewId);
+  try {
+    const result = await $fetch<CvActionResponse>('/api/admin/cv/publish', {
+      method: 'POST',
+      body: payload,
+    });
+    status.value = result.cacheWarning ?? `Published revision ${result.revision}.`;
+    await refresh();
+  } catch (error: unknown) {
+    status.value = apiErrorMessage(error, 'Could not publish CV.');
+  } finally {
+    busy.value = false;
+  }
 }
+
 function invalidateLocale(locale: string) {
   selectedFiles[locale] = undefined;
   previewIds[locale] = '';
@@ -189,7 +180,7 @@ async function batch(action: 'preview' | 'publish', event?: Event) {
       <h2>Import Markdown</h2>
       <p>
         Upload one language, preview it in the public CV layout, then publish. Use the same section
-        structure across all three locales.
+        sections for each language. Languages may contain different entries.
       </p>
       <div class="locale-grid">
         <article v-for="locale in locales" :key="locale" class="locale-card">
@@ -197,7 +188,7 @@ async function batch(action: 'preview' | 'publish', event?: Event) {
           <p class="muted">
             {{ data?.sources?.[locale] ? 'Markdown source is available' : 'No source imported' }}
           </p>
-          <form @submit.prevent="upload($event, locale, 'preview')">
+          <form @submit.prevent="previewLocale($event, locale)">
             <label :for="`file-${locale}`">Markdown file</label
             ><input
               :id="`file-${locale}`"
@@ -227,8 +218,8 @@ async function batch(action: 'preview' | 'publish', event?: Event) {
     <section class="admin-card">
       <h2>Update all three languages</h2>
       <p>
-        Upload matching EN, RU and ES files together when adding, removing, renaming or reordering
-        CV sections.
+        Upload EN, RU and ES files together to update all languages in one publication. You can add,
+        remove, rename or reorder CV sections.
       </p>
       <form class="batch-form" @submit.prevent="batch('preview', $event)">
         <label v-for="locale in locales" :key="locale"
