@@ -272,3 +272,11 @@ Compose задаёт healthcheck, restart policy, read-only filesystem конт�
 Изменения подготовлены в последовательных ветках improve/01–06 и не означают обновление production. Общие компоненты `CvPage.vue`, `PortfolioDetail.vue` и `usePublicUrls` убирают повторение загрузки и SEO языковых страниц. `site.css` импортирует тематические CSS в прежнем порядке. Административные стили ограничены `.admin-shell`.
 
 Серверный разбор Markdown выделен в `cv-markdown.ts`, валидация CV — в `cv-validation.ts`, валидация портфолио — в `portfolio-validation.ts`. Общие локали находятся в `content-locales.ts`. `form-data.ts` ограничивает multipart-загрузки до разбора.
+
+### Завершение декомпозиции компонентов
+
+Публичная шапка разделена на `SiteHeader`, `SiteNavigation`, `SiteHeaderSettings`, `SiteLanguageControl` и `SiteThemeControl`. Общая работа меню находится в `useSitePickers`, применение темы — в `useSiteTheme`, локализованные ссылки и подписи — в `useSiteNavigation`.
+
+Страница `/admin/cv` координирует общее состояние операции, сообщения и обновление данных. Панели `LocaleImport`, `BatchImport` и `RevisionHistory` находятся в `app/components/admin/cv-import/`.
+
+В редакторе портфолио загрузка изображений и история вынесены в `PortfolioAssetPanel` и `PortfolioRevisionHistory`. Запросы сохранения, загрузки и восстановления остаются в странице, чтобы сохранить общий запрет параллельных операций и порядок обновления данных.

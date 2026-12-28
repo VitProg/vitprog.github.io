@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import type { AdminPortfolioPageResponse, PortfolioAssetResponse } from '~/types/api';
+import PortfolioAssetPanel from '~/components/admin/portfolio/PortfolioAssetPanel.vue';
+import PortfolioRevisionHistory from '~/components/admin/portfolio/PortfolioRevisionHistory.vue';
 import { apiErrorMessage } from '~/utils/api-errors';
 
 definePageMeta({ layout: 'admin', middleware: 'admin-auth' });
@@ -177,31 +179,8 @@ async function removePage() {
         </div>
       </form>
     </section>
-    <section class="admin-card">
-      <h2>Screenshot asset library</h2>
-      <p>
-        Upload raster screenshots (JPEG, PNG, WebP), max 8 MiB each. The returned ID can be used in
-        a hero or gallery block. The file stays in SQLite.
-      </p>
-      <form class="upload" @submit.prevent="uploadAsset">
-        <input name="image" type="file" accept="image/jpeg,image/png,image/webp" required /><button
-          :disabled="busy"
-        >
-          Upload image
-        </button>
-      </form>
-      <pre class="snippet">{{ assetResult }}</pre>
-    </section>
-    <section class="admin-card">
-      <h2>Revision history</h2>
-      <p v-if="!data?.revisions?.length">No saved revisions yet.</p>
-      <ul v-else class="revisions">
-        <li v-for="revision in data.revisions" :key="revision.id">
-          <time>{{ revision.createdAt }}</time> · {{ revision.actorEmail }}
-          <button :disabled="busy" @click="restore(revision.id)">Restore</button>
-        </li>
-      </ul>
-    </section>
+    <PortfolioAssetPanel :busy="busy" :result="assetResult" @upload="uploadAsset" />
+    <PortfolioRevisionHistory :busy="busy" :revisions="data?.revisions ?? []" @restore="restore" />
     <section class="admin-card danger">
       <h2>Delete page</h2>
       <p>This removes the page from public routes. Revision history remains available.</p>
@@ -239,31 +218,6 @@ async function removePage() {
   display: inline-flex;
   align-items: center;
   padding: 0 12px;
-}
-
-.upload {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-.snippet {
-  width: 100%;
-  min-height: 78px;
-  margin-top: 12px;
-  padding: 12px;
-  background: #10171c;
-  color: #c5d2cd;
-  white-space: pre-wrap;
-}
-
-.revisions li {
-  margin: 12px 0;
-}
-
-.revisions button {
-  margin-left: 10px;
 }
 
 .danger h2 {
