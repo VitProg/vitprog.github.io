@@ -16,7 +16,7 @@ export default defineEventHandler(async (event) => {
     setHeader(
       event,
       'Content-Disposition',
-      `inline; filename="Viktor_Zhokhov_CV_${locale.toUpperCase()}${short ? '_SHORT_ATS' : ''}.pdf"`,
+      `inline; filename="Viktor_Zhokhov_${locale.toUpperCase()}${short ? '_short' : ''}.pdf"`,
     );
     setHeader(event, 'Cache-Control', 'no-cache');
     return new Uint8Array(bytes);

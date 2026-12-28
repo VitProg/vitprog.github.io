@@ -23,7 +23,7 @@ const labels = computed(() => {
       languages: 'Языки',
       skills: 'Навыки',
       contact: 'Контакты',
-      openPdf: 'Открыть PDF',
+      openPdf: 'Full CV',
       getInTouch: 'Написать',
       technologies: 'Технологии',
     };
@@ -38,7 +38,7 @@ const labels = computed(() => {
       languages: 'Idiomas',
       skills: 'Competencias',
       contact: 'Contacto',
-      openPdf: 'Abrir PDF',
+      openPdf: 'Full CV',
       getInTouch: 'Escribir',
       technologies: 'Tecnologías',
     };
@@ -52,7 +52,7 @@ const labels = computed(() => {
     languages: 'Languages',
     skills: 'Skills',
     contact: 'Contact',
-    openPdf: 'Open PDF',
+    openPdf: 'Full CV',
     getInTouch: 'Get in touch',
     technologies: 'Technologies',
   };
@@ -116,13 +116,7 @@ function projectLinkLabel(link: { label: string; url: string }) {
               :href="`/cv/${cv.locale}-short.pdf`"
               target="_blank"
               rel="noopener noreferrer"
-              >{{
-                cv.locale === 'ru'
-                  ? 'Краткое CV / ATS'
-                  : cv.locale === 'es'
-                    ? 'CV breve / ATS'
-                    : 'Short CV / ATS'
-              }}</a
+              >Short CV</a
             >
             <a v-if="email" class="primary" :href="email.url || `mailto:${email.value}`">
               {{ labels.getInTouch }} <span aria-hidden="true">↗</span>

@@ -77,15 +77,26 @@ function selected(job: CvExperience, role: CvExperienceRole, limit: number): str
     });
 }
 
-function limitFor(job: CvExperience, role: CvExperienceRole): number {
-  const ratio = /Fundraise/i.test(job.company) ? 0.9 : /KIVORK/i.test(job.company) ? 0.8 : 0.6;
-  return Math.ceil(role.achievements.length * ratio);
+type Ratios = readonly [number, number, number];
+const ratioSteps: Ratios[] = Array.from(
+  { length: 16 },
+  (_, step) => [0.9, Math.max(0, 0.75 - step * 0.05), Math.max(0, 0.6 - step * 0.1)] as const,
+);
+function limitFor(job: CvExperience, role: CvExperienceRole, ratios: Ratios): number {
+  const ratio = /Fundraise/i.test(job.company)
+    ? ratios[0]
+    : /KIVORK/i.test(job.company)
+      ? ratios[1]
+      : ratios[2];
+  return role.achievements.length
+    ? Math.max(1, Math.ceil(role.achievements.length * ratio - 1e-9))
+    : 0;
 }
 
 function sentence(value: string): string {
   return value.match(/^.*?[.!?](?=\s|$)/s)?.[0] ?? value;
 }
-function render(cv: CvLocaleProjection): Promise<{ bytes: Buffer; pages: number }> {
+function render(cv: CvLocaleProjection, ratios: Ratios): Promise<{ bytes: Buffer; pages: number }> {
   const [regular, bold] = cvPdfFonts();
   const doc = new PDFDocument({
     size: 'A4',
@@ -125,7 +136,7 @@ function render(cv: CvLocaleProjection): Promise<{ bytes: Buffer; pages: number 
   }
   function text(
     value: string,
-    size = 10,
+    size = 9.5,
     weight = 'Regular',
     color = '#18252c',
     gap = 1,
@@ -135,7 +146,7 @@ function render(cv: CvLocaleProjection): Promise<{ bytes: Buffer; pages: number 
       return;
     }
     doc.font(weight).fontSize(size).fillColor(color);
-    const options = { width, lineGap: 0.6, ...(link ? { link } : {}) };
+    const options = { width, lineGap: 0.3, ...(link ? { link } : {}) };
     keep(doc.heightOfString(value, options));
     doc.text(value, 42, doc.y, options);
     doc.y += gap;
@@ -184,56 +195,24 @@ function render(cv: CvLocaleProjection): Promise<{ bytes: Buffer; pages: number 
             .filter((paragraph) => !/^(Products|Продукты|Productos):/i.test(paragraph))
             .join('\n\n')
         : role.description;
-      const highlights = selected(job, role, limitFor(job, role));
-      const engagementText = /KIVORK/i.test(job.company)
-        ? ((job.description || role.description).split('\n\n')[0] ?? '')
-        : '';
-      const metadataText = /KIVORK/i.test(job.company)
-        ? [job.employmentType, job.location].filter(Boolean).join(' · ')
-        : '';
-      doc.font('Regular').fontSize(9);
-      const extraHeight = [engagementText, metadataText]
-        .filter(Boolean)
-        .reduce(
-          (height, value) => height + doc.heightOfString(value, { width, lineGap: 0.6 }) + 1,
-          0,
-        );
-      doc.font('Regular').fontSize(10);
+      const highlights = selected(job, role, limitFor(job, role, ratios));
+      doc.font('Regular').fontSize(9.5);
       const descriptionHeight = description
-        ? doc.heightOfString(description, { width, lineGap: 0.6 }) + 1
+        ? doc.heightOfString(description, { width, lineGap: 0.3 }) + 1
         : 0;
-      const estimated =
-        52 +
-        extraHeight +
-        descriptionHeight +
-        highlights.reduce(
-          (height, value) =>
-            height + doc.heightOfString(`• ${value}`, { width, lineGap: 0.6 }) + 0.5,
-          0,
-        );
-      keep(estimated < doc.page.height - 84 ? estimated : 60);
+      const firstHighlightHeight = highlights[0]
+        ? doc.heightOfString(`• ${highlights[0]}`, { width, lineGap: 0.3 })
+        : 0;
+      keep(52 + descriptionHeight + firstHighlightHeight);
       doc.y += 5;
       text(job.company, 10, 'Bold');
       text(role.title, 10);
       text(range(role.start || job.start, role.end || job.end), 9, 'Regular', '#4d5e66', 1);
-      if (/KIVORK/i.test(job.company)) {
-        text(
-          [job.employmentType, job.location].filter(Boolean).join(' · '),
-          9,
-          'Regular',
-          '#4d5e66',
-          1,
-        );
-        const engagement = (job.description || role.description).split('\n\n')[0];
-        if (engagement) {
-          text(engagement, 9, 'Regular', '#4d5e66', 1);
-        }
-      }
       if (description) {
         text(description);
       }
       for (const value of highlights) {
-        text(`• ${value}`, 10, 'Regular', '#18252c', 0.5);
+        text(`• ${value}`, 9.5, 'Regular', '#18252c', 0.5);
       }
     }
   }
@@ -306,7 +285,15 @@ export function getShortCvPdf(locale: Locale): Promise<Buffer> {
   }
   const bytes = (async () => {
     const cv = getPublishedCv(locale);
-    return (await render(cv)).bytes;
+    for (const ratios of ratioSteps) {
+      const output = await render(cv, ratios);
+      if (output.pages <= 2) {
+        return output.bytes;
+      }
+    }
+    throw new Error(
+      'Short CV cannot fit two pages while preserving 90% of the most recent experience.',
+    );
   })();
   cache.set(locale, { revision, bytes });
   void bytes.catch(() => {
