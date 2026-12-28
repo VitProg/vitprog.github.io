@@ -1,13 +1,12 @@
 <script setup lang="ts">
+import ImageInput from '~/components/admin/ImageInput.vue';
 import type { PortfolioAssetResponse } from '~/types/api';
 import { apiErrorMessage } from '~/utils/api-errors';
 const assetId = defineModel<string>({ default: '' });
 defineProps<{ label: string }>();
 const uploading = ref(false);
 const error = ref('');
-async function upload(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
+async function upload(file: File) {
   if (!file || uploading.value) {
     return;
   }
@@ -25,20 +24,12 @@ async function upload(event: Event) {
     error.value = apiErrorMessage(reason, 'Image upload failed.');
   } finally {
     uploading.value = false;
-    input.value = '';
   }
 }
 </script>
 <template>
   <div class="experience-image-editor">
-    <label
-      >{{ label
-      }}<input
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        :disabled="uploading"
-        @change="upload"
-    /></label>
+    <ImageInput :label="label" :disabled="uploading" @select="upload" />
     <p v-if="uploading" role="status">Uploading…</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <template v-if="assetId">

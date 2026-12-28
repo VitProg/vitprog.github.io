@@ -83,9 +83,12 @@ async function save() {
     busy.value = false;
   }
 }
-async function uploadAsset(event: Event) {
-  const form = event.target as HTMLFormElement;
-  const payload = new FormData(form);
+async function uploadAsset(file: File) {
+  if (busy.value) {
+    return;
+  }
+  const payload = new FormData();
+  payload.set('image', file);
   busy.value = true;
   assetResult.value = 'Uploading…';
   try {
@@ -94,7 +97,6 @@ async function uploadAsset(event: Event) {
       body: payload,
     });
     assetResult.value = `Hero snippet:\n"assetId": "${result.id}",\n"alt": "Describe what is visible"\n\nGallery snippet:\n{ "assetId": "${result.id}", "alt": "Describe what is visible" }`;
-    form.reset();
   } catch (error: unknown) {
     assetResult.value = apiErrorMessage(error, 'Upload failed.');
   } finally {
