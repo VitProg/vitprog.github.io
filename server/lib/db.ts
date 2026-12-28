@@ -39,6 +39,11 @@ export function initDatabase(): void {
   const db = getDb();
 
   db.exec(`
+    CREATE TABLE IF NOT EXISTS data_migrations (
+      id TEXT PRIMARY KEY,
+      completed_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS cv_documents (
       id TEXT PRIMARY KEY CHECK (id = 'main'),
       schema_version INTEGER NOT NULL,

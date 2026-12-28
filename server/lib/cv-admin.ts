@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { getDb } from './db';
-import { publishCvBatchImport, type CvLocaleProjection, type Locale } from './cv';
+import { restoreCvSnapshot, type CvLocaleProjection, type Locale } from './cv';
 
 const PREVIEW_TTL_MS = 15 * 60 * 1000;
 
@@ -163,25 +163,34 @@ export function restoreCvRevision(revisionId: string, actorEmail: string): void 
   if (!/^[0-9a-f-]{36}$/i.test(revisionId)) {
     throw new Error('Revision was not found.');
   }
-  const row = getDb()
-    .prepare(
-      `SELECT source_markdown AS sourceMarkdown
+  const db = getDb();
+  db.transaction(() => {
+    const row = db
+      .prepare(
+        `SELECT content_json AS contentJson, source_markdown AS sourceMarkdown
     FROM content_revisions WHERE id = ? AND entity_type = 'cv' AND entity_id = 'main'`,
-    )
-    .get(revisionId) as { sourceMarkdown: string | null } | undefined;
-  if (!row?.sourceMarkdown) {
-    throw new Error('Revision does not contain restorable Markdown sources.');
-  }
-
-  let sources: Partial<Record<Locale, string>>;
-  try {
-    sources = JSON.parse(row.sourceMarkdown) as Partial<Record<Locale, string>>;
-  } catch {
-    throw new Error('Revision sources are invalid.');
-  }
-  if (!['en', 'ru', 'es'].every((locale) => typeof sources[locale as Locale] === 'string')) {
-    throw new Error('Revision does not contain all three locale sources.');
-  }
-
-  publishCvBatchImport(sources as Record<Locale, string>, actorEmail);
+      )
+      .get(revisionId) as { contentJson: string; sourceMarkdown: string | null } | undefined;
+    if (!row) {
+      throw new Error('Revision was not found.');
+    }
+    if (!row.sourceMarkdown) {
+      throw new Error('Revision does not contain restorable Markdown sources.');
+    }
+    let sources: Record<Locale, string>;
+    try {
+      sources = JSON.parse(row.sourceMarkdown) as Record<Locale, string>;
+    } catch {
+      throw new Error('Revision sources are invalid.');
+    }
+    if (
+      !sources ||
+      ![sources.en, sources.ru, sources.es].every(
+        (source) => typeof source === 'string' && source.trim(),
+      )
+    ) {
+      throw new Error('Revision does not contain all three locale sources.');
+    }
+    restoreCvSnapshot(row.contentJson, sources, actorEmail);
+  }).immediate();
 }
