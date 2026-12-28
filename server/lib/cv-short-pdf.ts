@@ -68,31 +68,24 @@ function selected(job: CvExperience, role: CvExperienceRole, limit: number): str
     .map((index) => {
       const value = role.achievements[index]!;
       if (/Temporal/i.test(value)) {
-        const validation = role.achievements.find((item) => /10.*2[.,]5/.test(item));
-        if (validation && validation !== value) {
-          return `${value} ${validation}`;
+        const validationIndex = role.achievements.findIndex((item) => /10.*2[.,]5/.test(item));
+        if (validationIndex >= 0 && !indexes.has(validationIndex)) {
+          return `${value} ${role.achievements[validationIndex]}`;
         }
       }
       return value;
     });
 }
 
-function limitFor(job: CvExperience, role: CvExperienceRole, compact: boolean): number {
-  if (/Fundraise/i.test(job.company)) {
-    return compact ? 5 : /Feature Lead|P2P/i.test(role.title) ? 6 : 7;
-  }
-  if (/KIVORK/i.test(job.company)) {
-    return compact ? 5 : 7;
-  }
-  return /team lead/i.test(role.title) ? 3 : compact ? 4 : 5;
+function limitFor(job: CvExperience, role: CvExperienceRole): number {
+  const ratio = /Fundraise/i.test(job.company) ? 0.9 : /KIVORK/i.test(job.company) ? 0.8 : 0.6;
+  return Math.ceil(role.achievements.length * ratio);
 }
+
 function sentence(value: string): string {
   return value.match(/^.*?[.!?](?=\s|$)/s)?.[0] ?? value;
 }
-function render(
-  cv: CvLocaleProjection,
-  compact = false,
-): Promise<{ bytes: Buffer; pages: number }> {
+function render(cv: CvLocaleProjection): Promise<{ bytes: Buffer; pages: number }> {
   const [regular, bold] = cvPdfFonts();
   const doc = new PDFDocument({
     size: 'A4',
@@ -184,7 +177,14 @@ function render(
           },
         ];
     for (const role of roles) {
-      const highlights = selected(job, role, limitFor(job, role, compact));
+      const description = /KIVORK/i.test(job.company)
+        ? role.description
+            .split('\n\n')
+            .slice(1)
+            .filter((paragraph) => !/^(Products|Продукты|Productos):/i.test(paragraph))
+            .join('\n\n')
+        : role.description;
+      const highlights = selected(job, role, limitFor(job, role));
       const engagementText = /KIVORK/i.test(job.company)
         ? ((job.description || role.description).split('\n\n')[0] ?? '')
         : '';
@@ -199,9 +199,13 @@ function render(
           0,
         );
       doc.font('Regular').fontSize(10);
+      const descriptionHeight = description
+        ? doc.heightOfString(description, { width, lineGap: 0.6 }) + 1
+        : 0;
       const estimated =
         52 +
         extraHeight +
+        descriptionHeight +
         highlights.reduce(
           (height, value) =>
             height + doc.heightOfString(`• ${value}`, { width, lineGap: 0.6 }) + 0.5,
@@ -225,8 +229,8 @@ function render(
           text(engagement, 9, 'Regular', '#4d5e66', 1);
         }
       }
-      if (!role.achievements.length && role.description) {
-        text(role.description);
+      if (description) {
+        text(description);
       }
       for (const value of highlights) {
         text(`• ${value}`, 10, 'Regular', '#18252c', 0.5);
@@ -302,15 +306,7 @@ export function getShortCvPdf(locale: Locale): Promise<Buffer> {
   }
   const bytes = (async () => {
     const cv = getPublishedCv(locale);
-    const normal = await render(cv);
-    if (normal.pages <= 2) {
-      return normal.bytes;
-    }
-    const compact = await render(cv, true);
-    if (compact.pages > 2) {
-      throw new Error('Short CV exceeds two pages. Review its content.');
-    }
-    return compact.bytes;
+    return (await render(cv)).bytes;
   })();
   cache.set(locale, { revision, bytes });
   void bytes.catch(() => {
