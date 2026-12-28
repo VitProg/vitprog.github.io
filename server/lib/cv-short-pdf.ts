@@ -6,7 +6,7 @@ import type {
   Locale,
 } from '../../app/types/content';
 import { getCvDocument, getPublishedCv } from './cv';
-import { cvPdfFonts, cvPdfSectionLabels } from './cv-pdf';
+import { cvPdfContactLine, cvPdfFonts, cvPdfSectionLabels } from './cv-pdf';
 
 const cache = new Map<Locale, { revision: number; bytes: Promise<Buffer> }>();
 const primary = /^(Fundraise Up|KIVORK|Leroy Merlin)$/i;
@@ -162,15 +162,7 @@ function render(cv: CvLocaleProjection, ratios: Ratios): Promise<{ bytes: Buffer
   text(cv.name, 24, 'Bold', '#18252c', 1);
   text(cv.role, 12, 'Regular', '#18252c', 6);
   text(cv.headerLines[0]?.split(' · ')[0] ?? '', 9.5);
-  const contacts = cv.contacts.filter((item) =>
-    /mail|phone|телефон|correo|teléfono|portfolio|портфолио|portafolio|linkedin|github/i.test(
-      item.label,
-    ),
-  );
-  const contactLine = contacts
-    .map((item) => item.value.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))
-    .join(' | ');
-  text(contactLine, 8.5, 'Regular', '#006a70', 2);
+  text(cvPdfContactLine(cv), 8.5, 'Regular', '#006a70', 2);
   heading(wording.summary);
   for (const paragraph of cv.about) {
     text(paragraph);

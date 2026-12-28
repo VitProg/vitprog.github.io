@@ -75,6 +75,17 @@ export function cvPdfSectionLabels(locale: Locale) {
   };
 }
 
+export function cvPdfContactLine(cv: CvLocaleProjection): string {
+  return cv.contacts
+    .filter((item) =>
+      /mail|phone|телефон|correo|teléfono|portfolio|портфолио|portafolio|linkedin|github/i.test(
+        item.label,
+      ),
+    )
+    .map((item) => item.value.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))
+    .join(' | ');
+}
+
 function renderCv(cv: CvLocaleProjection): Promise<Buffer> {
   const [regular, bold] = cvPdfFonts();
   const doc = new PDFDocument({
@@ -143,12 +154,7 @@ function renderCv(cv: CvLocaleProjection): Promise<Buffer> {
     text(line, 9.5, muted);
   }
 
-  heading(labels.contact);
-  for (const contact of cv.contacts) {
-    const target =
-      contact.url || (contact.value.includes('@') ? `mailto:${contact.value}` : undefined);
-    text(`${contact.label}: ${contact.value}`, 9, muted, 'Regular', 1, 0, target);
-  }
+  text(cvPdfContactLine(cv), 8.5, accent, 'Regular', 2);
 
   heading(labels.about);
   for (const paragraph of cv.about) {
