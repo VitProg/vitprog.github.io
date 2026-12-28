@@ -34,12 +34,15 @@ export const useAdminRecommendationsStore = defineStore('admin-recommendations',
     items: [] as AdminRecommendation[],
     form: emptyForm(),
     editing: null as string | null,
-    busy: false,
+    pending: 0,
     message: '',
   }),
+  getters: {
+    busy: (state) => state.pending > 0,
+  },
   actions: {
     async load() {
-      this.busy = true;
+      this.pending++;
       try {
         const requestFetch = useRequestFetch();
         const result = await requestFetch<{ recommendations: AdminRecommendation[] }>(
@@ -47,10 +50,12 @@ export const useAdminRecommendationsStore = defineStore('admin-recommendations',
         );
         this.items = result.recommendations;
         this.message = '';
+        return true;
       } catch (error: unknown) {
         this.message = apiErrorMessage(error, 'Could not load recommendations.');
+        return false;
       } finally {
-        this.busy = false;
+        this.pending--;
       }
     },
     startEdit(item: AdminRecommendation) {
@@ -69,7 +74,7 @@ export const useAdminRecommendationsStore = defineStore('admin-recommendations',
       this.form = emptyForm();
     },
     async save() {
-      this.busy = true;
+      this.pending++;
       this.message = 'Saving…';
       try {
         const url = this.editing
@@ -77,19 +82,21 @@ export const useAdminRecommendationsStore = defineStore('admin-recommendations',
           : '/api/admin/recommendations';
         await $fetch(url, { method: this.editing ? 'PUT' : 'POST', body: this.form });
         this.cancelEdit();
-        await this.load();
-        this.message = 'Recommendation saved.';
+        const refreshed = await this.load();
+        this.message = refreshed
+          ? 'Recommendation saved.'
+          : `Recommendation saved, but the list could not be refreshed. ${this.message}`;
       } catch (error: unknown) {
         this.message = apiErrorMessage(error, 'Could not save this recommendation.');
       } finally {
-        this.busy = false;
+        this.pending--;
       }
     },
     async mutate(item: AdminRecommendation, method: 'PATCH' | 'DELETE') {
       if (method === 'DELETE' && !window.confirm('Delete this recommendation?')) {
         return;
       }
-      this.busy = true;
+      this.pending++;
       try {
         await $fetch(`/api/admin/recommendations/${item.id}`, {
           method,
@@ -99,7 +106,7 @@ export const useAdminRecommendationsStore = defineStore('admin-recommendations',
       } catch (error: unknown) {
         this.message = apiErrorMessage(error, 'Could not update this recommendation.');
       } finally {
-        this.busy = false;
+        this.pending--;
       }
     },
     async move(index: number, direction: -1 | 1) {
@@ -115,7 +122,7 @@ export const useAdminRecommendationsStore = defineStore('admin-recommendations',
       }
       reordered[index] = targetItem;
       reordered[target] = sourceItem;
-      this.busy = true;
+      this.pending++;
       try {
         const result = await $fetch<{ recommendations: AdminRecommendation[] }>(
           '/api/admin/recommendations/reorder',
@@ -125,7 +132,7 @@ export const useAdminRecommendationsStore = defineStore('admin-recommendations',
       } catch (error: unknown) {
         this.message = apiErrorMessage(error, 'Could not reorder recommendations.');
       } finally {
-        this.busy = false;
+        this.pending--;
       }
     },
   },

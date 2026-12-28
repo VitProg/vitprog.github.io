@@ -12,6 +12,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: string[]] }>();
 const draft = ref('');
 const editingIndex = ref<number | null>(null);
 const editValue = ref('');
+const editInputs = ref<HTMLInputElement[]>([]);
 
 function addValue() {
   const value = draft.value.trim();
@@ -29,9 +30,11 @@ function handleEntryKeydown(event: KeyboardEvent) {
   }
 }
 
-function startEditing(index: number) {
+async function startEditing(index: number) {
   editingIndex.value = index;
   editValue.value = props.modelValue[index] ?? '';
+  await nextTick();
+  editInputs.value[0]?.focus();
 }
 
 function saveEdit() {
@@ -63,6 +66,7 @@ function removeValue(index: number) {
       <span v-for="(value, index) in modelValue" :key="`${index}-${value}`" class="string-tag">
         <input
           v-if="editingIndex === index"
+          ref="editInputs"
           v-model="editValue"
           class="string-tag-edit"
           :aria-label="`Edit ${label}`"

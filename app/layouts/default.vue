@@ -83,12 +83,18 @@ const languageOptions: ReadonlyArray<{ code: Locale; name: string }> = [
   { code: 'es', name: 'Español' },
 ];
 const themeMode = ref('auto');
-const currentThemeLabel = computed(() =>
-  themeMode.value === 'light'
-    ? labels.value.light
-    : themeMode.value === 'dark'
-      ? labels.value.dark
-      : labels.value.system,
+const themeOptions = computed(
+  () =>
+    [
+      { value: 'light', label: labels.value.light },
+      { value: 'dark', label: labels.value.dark },
+      { value: 'auto', label: labels.value.system },
+    ] as const,
+);
+const currentThemeLabel = computed(
+  () =>
+    themeOptions.value.find((option) => option.value === themeMode.value)?.label ??
+    labels.value.system,
 );
 const activeMobileMenu = ref<'language' | 'theme' | null>(null);
 const languagePicker = ref<HTMLElement | null>(null);
@@ -190,11 +196,18 @@ function chooseTheme(mode: 'light' | 'dark' | 'auto') {
   closeMobileMenu(true);
 }
 
+let themeMedia: MediaQueryList | undefined;
+
+function handleSystemThemeChange() {
+  if (themeMode.value === 'auto') {
+    setTheme('auto');
+  }
+}
+
 function setTheme(mode: string) {
   const root = document.documentElement;
-  const media = window.matchMedia('(prefers-color-scheme: dark)');
   root.dataset.mode = mode;
-  root.dataset.theme = mode === 'auto' ? (media.matches ? 'dark' : 'light') : mode;
+  root.dataset.theme = mode === 'auto' ? (themeMedia?.matches ? 'dark' : 'light') : mode;
   themeMode.value = mode;
   try {
     localStorage.setItem('vz-theme', mode);
@@ -214,15 +227,12 @@ onMounted(() => {
   if (!['light', 'dark', 'auto'].includes(saved)) {
     saved = 'auto';
   }
+  themeMedia = window.matchMedia('(prefers-color-scheme: dark)');
   setTheme(saved);
-  const media = window.matchMedia('(prefers-color-scheme: dark)');
-  media.addEventListener?.('change', () => {
-    if (themeMode.value === 'auto') {
-      setTheme('auto');
-    }
-  });
+  themeMedia.addEventListener?.('change', handleSystemThemeChange);
 });
 onBeforeUnmount(() => {
+  themeMedia?.removeEventListener?.('change', handleSystemThemeChange);
   document.removeEventListener('keydown', handleDocumentKeydown);
   document.removeEventListener('pointerdown', handleDocumentPointerdown);
 });
@@ -310,25 +320,7 @@ onBeforeUnmount(() => {
               @click="toggleMobileMenu('theme')"
               @keydown="handlePickerTriggerKeydown($event, 'theme')"
             >
-              <span class="theme-icons" aria-hidden="true">
-                <i data-icon="light">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
-                    <circle cx="12" cy="12" r="4" />
-                    <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2" />
-                  </svg>
-                </i>
-                <i data-icon="dark">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
-                    <path d="M20 15.5A9 9 0 0 1 8.5 4 9 9 0 1 0 20 15.5Z" />
-                  </svg>
-                </i>
-                <i data-icon="auto">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
-                    <rect x="3" y="4" width="18" height="13" rx="2" />
-                    <path d="M8 21h8m-4-4v4" />
-                  </svg>
-                </i>
-              </span>
+              <ThemeIcons />
               <span class="picker-chevron" aria-hidden="true" />
             </button>
             <div
@@ -340,11 +332,7 @@ onBeforeUnmount(() => {
               @keydown="handlePickerMenuKeydown($event, 'theme')"
             >
               <button
-                v-for="option in [
-                  { value: 'light', label: labels.light },
-                  { value: 'dark', label: labels.dark },
-                  { value: 'auto', label: labels.system },
-                ] as const"
+                v-for="option in themeOptions"
                 :key="option.value"
                 class="mobile-picker-item"
                 type="button"
@@ -357,44 +345,17 @@ onBeforeUnmount(() => {
             </div>
           </div>
           <label class="select-control theme-control"
-            ><span class="control-icon theme-icons" aria-hidden="true">
-              <i data-icon="light"
-                ><svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.7"
-                  stroke-linecap="round"
-                >
-                  <circle cx="12" cy="12" r="4" />
-                  <path
-                    d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"
-                  /></svg
-              ></i>
-              <i data-icon="dark"
-                ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
-                  <path d="M20 15.5A9 9 0 0 1 8.5 4 9 9 0 1 0 20 15.5Z" /></svg
-              ></i>
-              <i data-icon="auto"
-                ><svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.7"
-                  stroke-linecap="round"
-                >
-                  <rect x="3" y="4" width="18" height="13" rx="2" />
-                  <path d="M8 21h8m-4-4v4" /></svg
-              ></i> </span
-            ><span class="sr-only">{{ labels.theme }}</span
+            ><ThemeIcons class="control-icon" rounded /><span class="sr-only">{{
+              labels.theme
+            }}</span
             ><select
               :aria-label="labels.theme"
               :value="themeMode"
               @change="setTheme(($event.target as HTMLSelectElement).value)"
             >
-              <option value="light">{{ labels.light }}</option>
-              <option value="dark">{{ labels.dark }}</option>
-              <option value="auto">{{ labels.system }}</option></select
+              <option v-for="option in themeOptions" :key="option.value" :value="option.value">
+                {{ option.label }}
+              </option></select
             ><span class="chevron" aria-hidden="true"
               ><svg
                 viewBox="0 0 24 24"

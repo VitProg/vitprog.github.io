@@ -1,44 +1,10 @@
+import { readLimitedFormData } from './form-data';
 import { isLocale, type Locale } from './cv';
 
 const MAX_FORM_BYTES = 3 * 1024 * 1024;
 
-export async function readCvFormData(request: Request): Promise<FormData> {
-  const declaredLength = Number(request.headers.get('content-length'));
-  if (Number.isFinite(declaredLength) && declaredLength > MAX_FORM_BYTES) {
-    throw new Error('The upload is too large. Keep the combined request under 3 MiB.');
-  }
-  if (!request.body) {
-    throw new Error('The upload request is empty.');
-  }
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) {
-        break;
-      }
-      total += value.byteLength;
-      if (total > MAX_FORM_BYTES) {
-        await reader.cancel();
-        throw new Error('The upload is too large. Keep the combined request under 3 MiB.');
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  const body = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    body.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  const headers = new Headers(request.headers);
-  headers.delete('content-length');
-  headers.delete('transfer-encoding');
-  return new Request(request.url, { method: 'POST', headers, body }).formData();
+export function readCvFormData(request: Request): Promise<FormData> {
+  return readLimitedFormData(request, MAX_FORM_BYTES);
 }
 
 const MAX_FILE_BYTES = 1024 * 1024;

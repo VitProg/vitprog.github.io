@@ -1,3 +1,4 @@
+import { readLimitedFormData } from '../../../lib/form-data';
 import { basename } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { getAdminIdentity, isTrustedOrigin } from '../../../lib/admin-auth';
@@ -16,7 +17,7 @@ export default defineEventHandler(async (event) => {
     return Response.json({ ok: false, message: 'Sign in again.' }, { status: 401 });
   }
   try {
-    const form = await request.formData();
+    const form = await readLimitedFormData(request, portfolioImageMaxBytes + 64 * 1024);
     const file = form.get('image');
     if (!(file instanceof File)) {
       throw new Error('Choose an image to upload.');

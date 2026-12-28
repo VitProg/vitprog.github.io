@@ -13,17 +13,25 @@ const paused = computed(
 );
 const current = computed(() => items.value[index.value % (items.value.length || 1)]);
 let timer: ReturnType<typeof setInterval> | undefined;
+let disposed = false;
 const updateVisibility = () => {
   documentVisible.value = document.visibilityState === 'visible';
 };
 onMounted(async () => {
+  updateVisibility();
+  document.addEventListener('visibilitychange', updateVisibility);
+  let recommendations: Recommendation[];
   try {
-    items.value = (await $fetch<Recommendation[]>('/api/public/recommendations')).filter(
+    recommendations = (await $fetch<Recommendation[]>('/api/public/recommendations')).filter(
       (item) => item.visible,
     );
   } catch {
-    items.value = [];
+    recommendations = [];
   }
+  if (disposed) {
+    return;
+  }
+  items.value = recommendations;
   if (items.value.length > 1) {
     let previous = '';
     try {
@@ -44,8 +52,6 @@ onMounted(async () => {
       /* storage may be disabled */
     }
   }
-  updateVisibility();
-  document.addEventListener('visibilitychange', updateVisibility);
   loaded.value = true;
 });
 watch(
@@ -68,6 +74,7 @@ watch(
   { immediate: true },
 );
 onBeforeUnmount(() => {
+  disposed = true;
   if (timer) {
     clearInterval(timer);
   }
