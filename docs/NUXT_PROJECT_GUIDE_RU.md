@@ -6,17 +6,17 @@
 
 Сайт публикует CV на английском, русском и испанском, страницы портфолио, рекомендации и PDF резюме. Закрытая админка позволяет редактировать контент, готовить предпросмотр и публиковать изменения.
 
-| Слой | Реализация |
-| --- | --- |
-| Приложение | Nuxt 4, Vue 3, TypeScript |
-| Состояние редакторов | Pinia |
-| Сервер | Nitro, preset `node-server`, Node.js 24 |
-| Данные | SQLite через `better-sqlite3`, документы JSON |
-| Письма | Nodemailer, SMTP; production настроен на Resend |
-| PDF | PDFKit, серверная генерация без браузера |
-| Оформление | Общий CSS и scoped CSS компонентов |
-| Развёртывание | Docker, GitHub Actions, GHCR, Caddy |
-| Пакетный менеджер | pnpm 9.10 |
+| Слой                 | Реализация                                      |
+| -------------------- | ----------------------------------------------- |
+| Приложение           | Nuxt 4, Vue 3, TypeScript                       |
+| Состояние редакторов | Pinia                                           |
+| Сервер               | Nitro, preset `node-server`, Node.js 24         |
+| Данные               | SQLite через `better-sqlite3`, документы JSON   |
+| Письма               | Nodemailer, SMTP; production настроен на Resend |
+| PDF                  | PDFKit, серверная генерация без браузера        |
+| Оформление           | Общий CSS и scoped CSS компонентов              |
+| Развёртывание        | Docker, GitHub Actions, GHCR, Caddy             |
+| Пакетный менеджер    | pnpm 9.10                                       |
 
 ## 2. Карта репозитория
 
@@ -67,20 +67,20 @@ Dockerfile, compose.yml      сборка и запуск контейнера
 
 ## 4. Маршруты и общий layout
 
-| URL | Назначение |
-| --- | --- |
-| `/`, `/ru/`, `/es/` | CV соответствующего языка |
-| `/portfolio/`, `/ru/portfolio/`, `/es/portfolio/` | Список проектов |
-| `/portfolio/:slug/` и языковые варианты | Страница проекта |
-| `/recommendations/` | Отдельная публичная страница рекомендаций |
-| `/cv/en.pdf`, `/cv/ru.pdf`, `/cv/es.pdf` | Серверный PDF |
-| `/portfolio-assets/:id` | Изображение из SQLite |
-| `/sitemap.xml` | Карта публичных страниц |
-| `/healthz.json` | Проверка доступности CV трёх языков |
-| `/admin/login` | Вход по email и одноразовому коду |
-| `/admin`, `/admin/cv`, `/admin/cv/editor` | Панель и редакторы CV |
-| `/admin/portfolio`, `/admin/portfolio/:id` | Управление портфолио |
-| `/admin/recommendations` | Управление рекомендациями |
+| URL                                               | Назначение                                |
+| ------------------------------------------------- | ----------------------------------------- |
+| `/`, `/ru/`, `/es/`                               | CV соответствующего языка                 |
+| `/portfolio/`, `/ru/portfolio/`, `/es/portfolio/` | Список проектов                           |
+| `/portfolio/:slug/` и языковые варианты           | Страница проекта                          |
+| `/recommendations/`                               | Отдельная публичная страница рекомендаций |
+| `/cv/en.pdf`, `/cv/ru.pdf`, `/cv/es.pdf`          | Серверный PDF                             |
+| `/portfolio-assets/:id`                           | Изображение из SQLite                     |
+| `/sitemap.xml`                                    | Карта публичных страниц                   |
+| `/healthz.json`                                   | Проверка доступности CV трёх языков       |
+| `/admin/login`                                    | Вход по email и одноразовому коду         |
+| `/admin`, `/admin/cv`, `/admin/cv/editor`         | Панель и редакторы CV                     |
+| `/admin/portfolio`, `/admin/portfolio/:id`        | Управление портфолио                      |
+| `/admin/recommendations`                          | Управление рекомендациями                 |
 
 `app/layouts/default.vue` используется публичными страницами. Он определяет язык по URL, строит относительные ссылки и сохраняет контекст языка при переходах в портфолио. Для страницы проекта доступные переводы передаются через `useState('site.availableLocales')`.
 
@@ -90,7 +90,7 @@ Dockerfile, compose.yml      сборка и запуск контейнера
 
 ## 5. SQLite и хранение данных
 
-`server/lib/db.ts` открывает соединение лениво и переиспользует его через `globalThis`. Включены внешние ключи, WAL и `busy_timeout = 5000`. Базовые таблицы создаются через `CREATE TABLE IF NOT EXISTS`; остальные модули создают свои таблицы при инициализации. Отдельного инструмента версионированных миграций сейчас нет.
+`server/lib/db.ts` открывает соединение лениво и переиспользует его через `globalThis`. Включены внешние ключи, WAL и `busy_timeout = 5000`. Базовые таблицы создаются через `CREATE TABLE IF NOT EXISTS`; остальные модули создают свои таблицы при инициализации. Таблица `data_migrations` хранит маркеры одноразовых исправлений данных. Неизвестная версия или повреждённый существующий CV останавливает чтение с ошибкой и требует явного восстановления, без перезаполнения из seed.
 
 Путь к базе:
 
@@ -98,17 +98,17 @@ Dockerfile, compose.yml      сборка и запуск контейнера
 - локально `data/vikbite.sqlite`;
 - в production `/data/vikbite.sqlite`.
 
-| Таблицы | Содержимое |
-| --- | --- |
-| `cv_documents` | Один опубликованный документ `main`, JSON, версия схемы, ревизия |
-| `cv_sources` | Markdown каждого языка и метаданные |
-| `content_revisions` | Снимки предыдущих версий CV, исходники, автор и дата |
-| `cv_previews`, `cv_import_previews` | Временные предпросмотры и разрешения на публикацию |
-| `portfolio_pages` | Документы страниц портфолио |
-| `portfolio_assets`, `portfolio_asset_refs` | Изображения BLOB и ссылки на них |
-| `portfolio_revisions` | История портфолио |
-| `recommendations` | Рекомендации, язык, видимость и порядок |
-| `otp_challenges`, `admin_sessions`, `login_rate_limits` | Коды входа, сессии, ограничения запросов |
+| Таблицы                                                 | Содержимое                                                       |
+| ------------------------------------------------------- | ---------------------------------------------------------------- |
+| `cv_documents`                                          | Один опубликованный документ `main`, JSON, версия схемы, ревизия |
+| `cv_sources`                                            | Markdown каждого языка и метаданные                              |
+| `content_revisions`                                     | Снимки предыдущих версий CV, исходники, автор и дата             |
+| `cv_previews`, `cv_import_previews`                     | Временные предпросмотры и разрешения на публикацию               |
+| `portfolio_pages`                                       | Документы страниц портфолио                                      |
+| `portfolio_assets`, `portfolio_asset_refs`              | Изображения BLOB и ссылки на них                                 |
+| `portfolio_revisions`                                   | История портфолио                                                |
+| `recommendations`                                       | Рекомендации, язык, видимость и порядок                          |
+| `otp_challenges`, `admin_sessions`, `login_rate_limits` | Коды входа, сессии, ограничения запросов                         |
 
 Основной CV хранится как JSON схемы 2: `locales.en`, `locales.ru`, `locales.es`. В каждой локали есть предметные поля: имя, роль, headline, строки локации, about, опыт с должностями и достижениями, проекты, образование, сертификаты, языки, навыки и контакты. HTML в базе для CV не хранится: компоненты Vue рисуют страницу из этих полей.
 
@@ -129,7 +129,7 @@ Dockerfile, compose.yml      сборка и запуск контейнера
 
 Предпросмотр действует 15 минут. Изменение формы сбрасывает разрешение на публикацию. Проверка `baseRevision` предотвращает перезапись более свежих изменений из давно открытой вкладки.
 
-**Текущее ограничение:** редактор показывает кнопки добавления и удаления сущностей, однако сервер сравнивает структуру локалей, включая размеры ряда списков. Изменение структуры одной локали может быть отклонено при Preview. Для согласованных структурных изменений предусмотрен импорт EN/RU/ES вместе. Наличие кнопки в форме пока не означает, что любое изменение числа элементов можно опубликовать отдельно для одного языка.
+Редактор разрешает добавление и удаление элементов отдельно для каждой локали. Одиночный Markdown-импорт также позволяет менять порядок. Количество достижений, технологий и других элементов между языками может отличаться. Пакетный импорт требует EN/RU/ES, когда выбран именно этот режим. Каждая локаль проходит собственную валидацию.
 
 ## 7. Pinia и локальное состояние
 
@@ -141,7 +141,7 @@ Dockerfile, compose.yml      сборка и запуск контейнера
 
 Getter `dirty` сравнивает исходную и текущую проекции. `initialize` создаёт независимые копии документа, `invalidatePreview` увеличивает счётчик изменений и сбрасывает preview, `clear` очищает редактор при уходе. Счётчик `version` позволяет странице не принять результат preview, если форма успела измениться во время запроса.
 
-Сетевые действия preview/publish находятся в странице `app/pages/admin/cv/editor.vue`. Данные стора не сохраняются автоматически в localStorage: несохранённый черновик не является постоянным документом базы.
+Сетевые действия preview/publish находятся в странице `app/pages/admin/cv/editor.vue`. Формы разделены на типизированные секции в `app/components/admin/cv/`, фабрики записей находятся в `app/utils/cv-editor-factories.ts`. Глубокое синхронное наблюдение за проекцией сбрасывает preview. Во время публикации форма блокируется. Данные стора не сохраняются автоматически в localStorage: несохранённый черновик не является постоянным документом базы.
 
 ### `app/stores/admin-recommendations.ts`
 
@@ -155,7 +155,7 @@ Getter `dirty` сравнивает исходную и текущую прое�
 
 `/admin/cv` содержит импорт одного языка, совместный импорт трёх языков, ссылки на предпросмотры и последние 20 ревизий. Это ограничение выдачи списка, а не автоматическое удаление всех более старых записей.
 
-Перед сохранением CV в `content_revisions` записывается предыдущий JSON и снимок Markdown трёх языков. Restore читает исходники ревизии и публикует их как новую версию. Текущий документ при этом тоже сохраняется в истории. Откат не удаляет промежуточные версии. Сервер проверяет авторизацию и инвалидирует кеш после восстановления.
+Перед сохранением CV в `content_revisions` записывается предыдущий JSON и снимок Markdown трёх языков. Restore восстанавливает проверенный сохранённый JSON и снимок исходников без повторного Markdown-импорта, создавая новую ревизию. Текущий документ при этом тоже сохраняется в истории. Откат не удаляет промежуточные версии. Сервер проверяет авторизацию и инвалидирует кеш после восстановления.
 
 ## 9. Портфолио и рекомендации
 
@@ -235,34 +235,40 @@ Workflow `.github/workflows/deploy-vikbite-ssr.yml` запускается по 
 7. Скрипт ожидает healthcheck и проверяет `/`, `/ru/`, `/es/` внутри контейнера.
 8. Caddy валидирует и применяет конфигурацию reverse proxy.
 
-| Production variables | Production secrets |
-| --- | --- |
-| `ADMIN_ALLOWED_EMAIL` | `ADMIN_SESSION_SECRET` |
-| `SITE_ORIGIN` | `OTP_HASH_SECRET` |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` | `SMTP_PASSWORD` |
-| `MAIL_FROM` | `VIKBITE_SSH_PRIVATE_KEY` |
+| Production variables                  | Production secrets        |
+| ------------------------------------- | ------------------------- |
+| `ADMIN_ALLOWED_EMAIL`                 | `ADMIN_SESSION_SECRET`    |
+| `SITE_ORIGIN`                         | `OTP_HASH_SECRET`         |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` | `SMTP_PASSWORD`           |
+| `MAIL_FROM`                           | `VIKBITE_SSH_PRIVATE_KEY` |
 
 `GITHUB_TOKEN` используется для GHCR. Значения секретов не должны попадать в Markdown, Git или логи. На сервере конфигурация записывается в `.env` с ограниченными правами.
 
 На VPS приложение находится в `/opt/apps/vikbite`, база — в `/opt/apps/vikbite/data/vikbite.sqlite`. Каталог данных примонтирован в `/data` и переживает замену образа. Caddy работает в общей Docker-сети `web` и обращается к алиасу `vikbite-web:4321`.
 
-Compose задаёт healthcheck, restart policy, read-only filesystem контейнера, временный `/tmp`, лимиты ресурсов и сброс capabilities. При неудачной проверке deployment-скрипт пытается вернуть предыдущий образ и конфигурацию. Откат контейнера не откатывает содержимое SQLite; отдельного автоматического snapshot базы перед каждым деплоем нет. Пересоздание единственного контейнера также не гарантирует бесшовный zero-downtime deploy.
+Compose задаёт healthcheck, restart policy, read-only filesystem контейнера, временный `/tmp`, лимиты ресурсов и сброс capabilities. При неудачной проверке deployment-скрипт пытается вернуть предыдущий образ и конфигурацию. Обновлённый скрипт создаёт согласованный snapshot SQLite через Backup API до пересоздания контейнера и проверяет его целостность. Откат контейнера не откатывает содержимое SQLite автоматически. Для активации новых гарантий обновлённый скрипт необходимо установить на VPS. Инструкция находится в `docs/DEPLOY_RECOVERY_RU.md`. Пересоздание единственного контейнера также не гарантирует бесшовный zero-downtime deploy.
 
 ## 15. Где менять конкретное поведение
 
-| Изменение | Основные файлы |
-| --- | --- |
-| Шапка, языки, тема | `app/layouts/default.vue`, `app/app.vue`, `site.css` |
-| Публичное представление CV | `app/components/CvDocument.vue` |
-| Поля модели CV | `app/types/content.ts`, `server/lib/cv.ts`, `server/lib/cv-editor.ts` |
-| Предметный редактор | `app/pages/admin/cv/editor.vue`, `admin-cv-editor.ts` |
-| Теги | `app/components/admin/StringListEditor.vue` |
-| История и откат CV | `server/lib/cv-admin.ts`, `/api/admin/cv/restore` |
-| Портфолио | `server/lib/portfolio.ts`, `PortfolioBlock.vue`, страницы админки |
-| Рекомендации | `server/lib/recommendations.ts`, Pinia store, carousel |
-| Почта/вход | `server/lib/admin-mail.ts`, `admin-auth.ts` |
-| PDF | `server/lib/cv-pdf.ts` |
-| База/кеш | `server/lib/db.ts`, `published-cache.ts` |
-| Выкладка | workflow, `Dockerfile`, `compose.yml`, `deploy/` |
+| Изменение                  | Основные файлы                                                        |
+| -------------------------- | --------------------------------------------------------------------- |
+| Шапка, языки, тема         | `app/layouts/default.vue`, `app/app.vue`, `site.css`                  |
+| Публичное представление CV | `app/components/CvDocument.vue`                                       |
+| Поля модели CV             | `app/types/content.ts`, `server/lib/cv.ts`, `server/lib/cv-editor.ts` |
+| Предметный редактор        | `app/pages/admin/cv/editor.vue`, `admin-cv-editor.ts`                 |
+| Теги                       | `app/components/admin/StringListEditor.vue`                           |
+| История и откат CV         | `server/lib/cv-admin.ts`, `/api/admin/cv/restore`                     |
+| Портфолио                  | `server/lib/portfolio.ts`, `PortfolioBlock.vue`, страницы админки     |
+| Рекомендации               | `server/lib/recommendations.ts`, Pinia store, carousel                |
+| Почта/вход                 | `server/lib/admin-mail.ts`, `admin-auth.ts`                           |
+| PDF                        | `server/lib/cv-pdf.ts`                                                |
+| База/кеш                   | `server/lib/db.ts`, `published-cache.ts`                              |
+| Выкладка                   | workflow, `Dockerfile`, `compose.yml`, `deploy/`                      |
 
 При изменении модели нужно учитывать все связанные представления: Markdown importer/exporter, валидаторы API, форму, публичный Vue-компонент, PDF и старые ревизии в базе. При изменении публикации — кеш и проверки preview/revision.
+
+## Обновление после ревью
+
+Изменения подготовлены в последовательных ветках improve/01–06 и не означают обновление production. Общие компоненты `CvPage.vue`, `PortfolioDetail.vue` и `usePublicUrls` убирают повторение загрузки и SEO языковых страниц. `site.css` импортирует тематические CSS в прежнем порядке. Административные стили ограничены `.admin-shell`.
+
+Серверный разбор Markdown выделен в `cv-markdown.ts`, валидация CV — в `cv-validation.ts`, валидация портфолио — в `portfolio-validation.ts`. Общие локали находятся в `content-locales.ts`. `form-data.ts` ограничивает multipart-загрузки до разбора.

@@ -1,0 +1,160 @@
+:root {
+  color-scheme: light;
+
+  --bg: #f6f7f5;
+  --paper: #fff;
+  --ink: #172a30;
+  --muted: #4c6267;
+  --accent: #006c70;
+  --line: #d7e2e0;
+  --dark: #10272d;
+  --width: 1100px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 85px;
+  scrollbar-gutter: stable;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    16px/1.65 Inter,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--accent);
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid #148c90;
+  outline-offset: 4px;
+}
+
+.skip {
+  position: absolute;
+  top: -80px;
+  left: 12px;
+  z-index: 20;
+  background: white;
+  padding: 8px;
+}
+
+.skip:focus {
+  top: 8px;
+}
+
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: rgb(246 247 245 / 94%);
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(14px);
+}
+
+.top-inner,
+.hero-inner,
+.content {
+  width: min(var(--width), calc(100% - 64px));
+  margin: auto;
+}
+
+.top-inner {
+  min-height: 70px;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--ink);
+  font-weight: 720;
+  white-space: nowrap;
+  letter-spacing: -0.035em;
+}
+
+.mark {
+  display: block;
+  flex: 0 0 35px;
+  width: 35px;
+  height: 35px;
+  border-radius: 11px;
+  object-fit: cover;
+}
+
+nav {
+  display: flex;
+  gap: 21px;
+  margin-left: auto;
+}
+
+.mobile-nav,
+.mobile-picker {
+  display: none;
+}
+
+nav a,
+.langs a {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+nav a:hover,
+.langs a:hover {
+  color: var(--accent);
+}
+
+.langs {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px;
+}
+
+.langs a {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.langs a[aria-current] {
+  background: var(--dark);
+  color: white;
+}

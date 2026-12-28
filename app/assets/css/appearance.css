@@ -1,0 +1,260 @@
+/* Appearance and accessible controls */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #101b20;
+  --paper: #17272d;
+  --ink: #e4efed;
+  --muted: #abc0c2;
+  --accent: #82dccd;
+  --line: #30464b;
+  --dark: #203b40;
+}
+
+.top {
+  background: var(--bg);
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+}
+
+.settings {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.select-control {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--muted);
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+.select-control:hover {
+  border-color: var(--accent);
+}
+
+.select-control:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.select-control select {
+  appearance: none;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 10px 26px 10px 34px;
+  border-radius: 12px;
+}
+
+.select-control select:focus-visible {
+  outline: 0;
+}
+
+.select-control option {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.control-icon,
+.chevron {
+  position: absolute;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+}
+
+.control-icon {
+  left: 10px;
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+
+.chevron {
+  right: 8px;
+  width: 14px;
+  height: 14px;
+}
+
+.control-icon svg,
+.chevron svg {
+  width: 100%;
+  height: 100%;
+}
+
+.theme-icons i {
+  display: none;
+  width: 16px;
+  height: 16px;
+}
+
+:root[data-mode='light'] [data-icon='light'],
+:root[data-mode='dark'] [data-icon='dark'],
+:root[data-mode='auto'] [data-icon='auto'] {
+  display: block;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+:root[data-theme='dark'] .project-index {
+  background: #25423e;
+  color: #a9efda;
+}
+
+:root[data-theme='dark'] .timeline {
+  border-color: #37575b;
+}
+
+.reveal-active .reveal {
+  opacity: 0.76;
+  transform: translateY(10px);
+  transition:
+    opacity 0.42s ease,
+    transform 0.42s ease;
+}
+
+.reveal-active .reveal.is-visible,
+.reveal-active .reveal:focus-within {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.reveal-active .project.is-visible:hover {
+  transform: translateY(-3px);
+}
+
+@media (width <= 800px) {
+  .settings {
+    margin-left: auto;
+  }
+
+  .top-inner {
+    gap: 8px 12px;
+  }
+}
+
+@media (width <= 520px) {
+  .select-control select {
+    font-size: 12px;
+    padding: 9px 22px 9px 29px;
+  }
+
+  .control-icon {
+    left: 8px;
+    width: 14px;
+    height: 14px;
+  }
+
+  .chevron {
+    right: 6px;
+    width: 12px;
+    height: 12px;
+  }
+
+  .settings {
+    gap: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce), print {
+  .reveal-active .reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+/* Center control icons on the same axis as the native select. */
+.control-icon,
+.chevron {
+  top: 50%;
+  transform: translateY(-50%);
+  line-height: 0;
+}
+
+.control-icon svg,
+.chevron svg {
+  display: block;
+  flex: none;
+}
+
+.theme-icons {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+:root[data-mode='light'] .theme-icons [data-icon='light'],
+:root[data-mode='dark'] .theme-icons [data-icon='dark'],
+:root[data-mode='auto'] .theme-icons [data-icon='auto'] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.select-control {
+  align-items: center;
+}
+
+.select-control select {
+  display: block;
+  line-height: 1.2;
+}
+
+/* Blocks grow gently into place and shrink as they leave the viewport. */
+.reveal-active .reveal {
+  opacity: 0.35;
+  transform: translateY(28px) scale(0.95);
+  transform-origin: center top;
+  transition:
+    opacity 0.55s ease,
+    transform 0.65s cubic-bezier(0.2, 0.75, 0.2, 1);
+}
+
+.reveal-active .reveal.is-above {
+  transform: translateY(-22px) scale(0.95);
+}
+
+.reveal-active .reveal.is-visible,
+.reveal-active .reveal:focus-within {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.reveal-active .project.is-visible:hover {
+  transform: translateY(-3px) scale(1);
+}
+
+@media (prefers-reduced-motion: reduce), print {
+  .reveal-active .reveal,
+  .reveal-active .reveal.is-above,
+  .reveal-active .reveal.is-visible {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
