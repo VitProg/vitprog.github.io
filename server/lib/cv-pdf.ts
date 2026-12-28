@@ -298,15 +298,24 @@ function renderCv(cv: CvLocaleProjection): Promise<Buffer> {
   const pages = doc.bufferedPageRange();
   for (let index = 0; index < pages.count; index += 1) {
     doc.switchToPage(pages.start + index);
-    doc
-      .font('Regular')
-      .fontSize(8)
-      .fillColor(muted)
-      .text(`${index + 1} / ${pages.count}`, margin, doc.page.height - 29, {
-        width,
-        align: 'right',
-        lineBreak: false,
-      });
+    // Footers are inside the bottom margin. Disable the body boundary while
+    // placing them so PDFKit cannot flow each page number onto a new page.
+    const bottomMargin = doc.page.margins.bottom;
+    doc.page.margins.bottom = 0;
+    try {
+      doc
+        .font('Regular')
+        .fontSize(8)
+        .fillColor(muted)
+        .text(`${index + 1} / ${pages.count}`, margin, doc.page.height - 29, {
+          width,
+          align: 'right',
+          lineBreak: false,
+          height: 14,
+        });
+    } finally {
+      doc.page.margins.bottom = bottomMargin;
+    }
   }
 
   doc.end();
