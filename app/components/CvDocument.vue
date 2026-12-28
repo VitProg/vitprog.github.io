@@ -110,6 +110,20 @@ function projectLinkLabel(link: { label: string; url: string }) {
               rel="noopener noreferrer"
               >{{ labels.openPdf }}</a
             >
+            <a
+              v-if="!preview"
+              class="secondary"
+              :href="`/cv/${cv.locale}-short.pdf`"
+              target="_blank"
+              rel="noopener noreferrer"
+              >{{
+                cv.locale === 'ru'
+                  ? 'Краткое CV / ATS'
+                  : cv.locale === 'es'
+                    ? 'CV breve / ATS'
+                    : 'Short CV / ATS'
+              }}</a
+            >
             <a v-if="email" class="primary" :href="email.url || `mailto:${email.value}`">
               {{ labels.getInTouch }} <span aria-hidden="true">↗</span>
             </a>

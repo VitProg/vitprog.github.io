@@ -9,7 +9,7 @@ const muted = '#4d5e66';
 const accent = '#17666a';
 const cache = new Map<Locale, { revision: number; bytes: Promise<Buffer> }>();
 
-function fonts(): [string, string] {
+export function cvPdfFonts(): [string, string] {
   const windows = join(process.env.WINDIR ?? 'C:/Windows', 'Fonts');
   const candidates: [string | undefined, string | undefined][] = [
     [process.env.CV_PDF_FONT, process.env.CV_PDF_FONT_BOLD],
@@ -29,7 +29,7 @@ function fonts(): [string, string] {
   throw new Error('Configure CV_PDF_FONT and CV_PDF_FONT_BOLD or install DejaVu Sans.');
 }
 
-function sectionLabels(locale: Locale) {
+export function cvPdfSectionLabels(locale: Locale) {
   if (locale === 'ru') {
     return {
       contact: 'Контакты',
@@ -76,7 +76,7 @@ function sectionLabels(locale: Locale) {
 }
 
 function renderCv(cv: CvLocaleProjection): Promise<Buffer> {
-  const [regular, bold] = fonts();
+  const [regular, bold] = cvPdfFonts();
   const doc = new PDFDocument({
     size: 'A4',
     margin,
@@ -93,7 +93,7 @@ function renderCv(cv: CvLocaleProjection): Promise<Buffer> {
     doc.on('error', reject);
   });
   const width = doc.page.width - margin * 2;
-  const labels = sectionLabels(cv.locale);
+  const labels = cvPdfSectionLabels(cv.locale);
 
   function keepTogether(height: number) {
     if (doc.y > margin && doc.y + height > doc.page.height - margin) {
