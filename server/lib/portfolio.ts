@@ -29,7 +29,6 @@ export interface PortfolioAsset {
   height: number;
   byteSize: number;
   checksum: string;
-  bytes: Buffer;
 }
 
 const MAX_PAGE_ASSET_BYTES = 40 * 1024 * 1024;
@@ -60,7 +59,7 @@ function ensurePortfolioTables(): void {
       height INTEGER NOT NULL CHECK (height > 0),
       byte_size INTEGER NOT NULL CHECK (byte_size > 0),
       checksum TEXT NOT NULL,
-      bytes BLOB NOT NULL,
+      file_name TEXT NOT NULL,
       created_at TEXT NOT NULL,
       actor_email TEXT NOT NULL
     );
@@ -79,23 +78,29 @@ function ensurePortfolioTables(): void {
     );
     CREATE INDEX IF NOT EXISTS portfolio_revisions_page_idx ON portfolio_revisions(page_id, created_at DESC);
   `);
-  // Write and verify each file before removing its legacy BLOB. A restart can
-  // safely resume this migration using the unchanged asset IDs and URLs.
   const db = getDb();
-  const legacyRows = db
-    .prepare('SELECT id FROM portfolio_assets WHERE length(bytes) > 0')
-    .all() as Array<{ id: string }>;
-  for (const { id } of legacyRows) {
-    const row = db.prepare('SELECT bytes, checksum FROM portfolio_assets WHERE id = ?').get(id) as {
-      bytes: Buffer;
-      checksum: string;
-    };
-    writeAssetFile(id, row.bytes, row.checksum);
-    readAssetFile(id, row.checksum);
-    db.prepare('UPDATE portfolio_assets SET bytes = zeroblob(0) WHERE id = ? AND checksum = ?').run(
-      id,
-      row.checksum,
-    );
+  const columns = db.prepare('PRAGMA table_info(portfolio_assets)').all() as Array<{
+    name: string;
+  }>;
+  if (!columns.some((column) => column.name === 'file_name')) {
+    db.exec("ALTER TABLE portfolio_assets ADD COLUMN file_name TEXT NOT NULL DEFAULT ''");
+  }
+  if (columns.some((column) => column.name === 'bytes')) {
+    const rows = db.prepare('SELECT id FROM portfolio_assets').all() as Array<{ id: string }>;
+    for (const { id } of rows) {
+      const row = db.prepare('SELECT bytes,checksum FROM portfolio_assets WHERE id=?').get(id) as {
+        bytes: Buffer;
+        checksum: string;
+      };
+      if (row.bytes.length) {
+        writeAssetFile(id, row.bytes, row.checksum);
+      }
+      readAssetFile(id, row.checksum);
+    }
+    db.transaction(() => {
+      db.exec("UPDATE portfolio_assets SET file_name=id WHERE file_name=''");
+      db.exec('ALTER TABLE portfolio_assets DROP COLUMN bytes');
+    }).immediate();
   }
   portfolioTablesReady = true;
 }
@@ -396,7 +401,7 @@ export function storePortfolioAsset(
   writeAssetFile(asset.id, asset.bytes, asset.checksum);
   getDb()
     .prepare(
-      `INSERT INTO portfolio_assets (id, mime_type, original_name, width, height, byte_size, checksum, bytes, created_at, actor_email)
+      `INSERT INTO portfolio_assets (id, mime_type, original_name, width, height, byte_size, checksum, file_name, created_at, actor_email)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
@@ -407,7 +412,7 @@ export function storePortfolioAsset(
       asset.height,
       asset.byteSize,
       asset.checksum,
-      Buffer.alloc(0),
+      asset.id,
       new Date().toISOString(),
       actorEmail,
     );
@@ -418,7 +423,7 @@ export function getPortfolioAsset(id: string, preview = false): PortfolioAsset |
   const row = getDb()
     .prepare(
       `SELECT a.id, a.mime_type AS mimeType, a.original_name AS originalName,
-      a.width, a.height, a.byte_size AS byteSize, a.checksum, a.bytes
+      a.width, a.height, a.byte_size AS byteSize, a.checksum
     FROM portfolio_assets a
     WHERE a.id = ? AND (${preview ? '1 = 1' : `EXISTS (SELECT 1 FROM portfolio_asset_refs r JOIN portfolio_pages p ON p.id = r.page_id WHERE r.asset_id = a.id AND p.published = 1)`})`,
     )
@@ -431,10 +436,9 @@ export function getPortfolioAsset(id: string, preview = false): PortfolioAsset |
         height: number;
         byteSize: number;
         checksum: string;
-        bytes: Buffer;
       }
     | undefined;
-  return row ? { ...row, bytes: readAssetFile(row.id, row.checksum) } : null;
+  return row ?? null;
 }
 
 export function portfolioAssetMetadata(id: string): Omit<PortfolioAsset, 'bytes'> | null {
@@ -447,4 +451,8 @@ export function portfolioAssetMetadata(id: string): Omit<PortfolioAsset, 'bytes'
     )
     .get(id) as Omit<PortfolioAsset, 'bytes'> | undefined;
   return row ?? null;
+}
+
+export function initializePortfolioMedia(): void {
+  ensurePortfolioTables();
 }

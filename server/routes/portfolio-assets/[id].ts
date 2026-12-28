@@ -1,3 +1,4 @@
+import { publishAssetFile, assetFilePath, createReadStream } from '../../lib/asset-files';
 import { getAdminIdentity } from '../../lib/admin-auth';
 import { getPortfolioAsset } from '../../lib/portfolio';
 import { webRequest } from '../../lib/runtime';
@@ -16,6 +17,9 @@ export default defineEventHandler((event) => {
   if (!asset) {
     throw createError({ statusCode: 404 });
   }
+  if (!preview) {
+    return sendRedirect(event, publishAssetFile(id, asset.mimeType), 302);
+  }
   const etag = `"${asset.checksum}"`;
   if (!preview && request.headers.get('if-none-match') === etag) {
     setHeader(event, 'ETag', etag);
@@ -32,5 +36,5 @@ export default defineEventHandler((event) => {
   if (preview) {
     setHeader(event, 'Content-Disposition', 'inline');
   }
-  return new Uint8Array(asset.bytes);
+  return sendStream(event, createReadStream(assetFilePath(id)));
 });

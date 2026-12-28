@@ -1,3 +1,4 @@
+import { publishAssetFile, assetFilePath, createReadStream } from '../../lib/asset-files';
 import { getAdminIdentity } from '../../lib/admin-auth';
 import { getCvDocument } from '../../lib/cv';
 import { experienceAssetIds } from '../../lib/cv-media';
@@ -25,9 +26,12 @@ export default defineEventHandler((event) => {
   if (!image) {
     throw createError({ statusCode: 404 });
   }
+  if (referenced || listPublishedRecommendations().some((item) => item.avatarAssetId === id)) {
+    return sendRedirect(event, publishAssetFile(id, image.mimeType), 302);
+  }
   setHeader(event, 'Content-Type', image.mimeType);
   setHeader(event, 'X-Content-Type-Options', 'nosniff');
   setHeader(event, 'Cache-Control', admin ? 'no-store' : 'public, max-age=0, must-revalidate');
   setHeader(event, 'Cross-Origin-Resource-Policy', 'same-site');
-  return new Uint8Array(image.bytes);
+  return sendStream(event, createReadStream(assetFilePath(id)));
 });
