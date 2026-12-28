@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+umask 077
 
 commit_sha="${1:-}"
 if [[ ! "$commit_sha" =~ ^[0-9a-f]{40}$ ]]; then
@@ -20,15 +21,85 @@ state_file="$app_dir/.deploy/current-image-tag"
 old_tag=''
 had_env=0
 had_compose=0
-docker_logged_in=0
+new_tag="sha-$commit_sha"
+compose=(docker compose --project-name vikbite --file "$compose_file")
+pending=0
+app_changed=0
+caddy_changed=0
+recovery_dir=''
+
+wait_healthy() {
+  local tag="$1" container_id health attempt
+  for (( attempt=0; attempt<60; attempt++ )); do
+    container_id="$(IMAGE_TAG="$tag" "${compose[@]}" ps -q web)" || return 1
+    if [[ -n "$container_id" ]]; then
+      health="$(docker inspect --format '{{.State.Health.Status}}' "$container_id" 2>/dev/null)" || return 1
+      case "$health" in
+        healthy)
+          docker exec "$container_id" node -e 'Promise.all(["/", "/ru/", "/es/"].map(path => fetch("http://127.0.0.1:4321" + path).then(response => { if (!response.ok) throw new Error(path) }))).then(() => process.exit(0)).catch(() => process.exit(1))' >/dev/null 2>&1 || return 1
+          return 0
+          ;;
+        unhealthy) return 1 ;;
+      esac
+    fi
+    sleep 2
+  done
+  return 1
+}
+
+rollback() {
+  local failed=0
+  echo 'Deployment failed. Restoring previous configuration.' >&2
+  # The first deployment needs the new Compose file to remove its container.
+  if (( app_changed )) && [[ -z "$old_tag" ]]; then
+    IMAGE_TAG="$new_tag" "${compose[@]}" rm -sf web || failed=1
+  fi
+  if (( had_env )); then
+    install -m 600 "$recovery_dir/.env" "$env_file" || failed=1
+  else
+    rm -f -- "$env_file" || failed=1
+  fi
+  if (( had_compose )); then
+    install -m 644 "$recovery_dir/compose.yml" "$compose_file" || failed=1
+  else
+    rm -f -- "$compose_file" || failed=1
+  fi
+  if (( app_changed && ! failed )) && [[ -n "$old_tag" ]]; then
+    IMAGE_TAG="$old_tag" "${compose[@]}" up -d --force-recreate web && wait_healthy "$old_tag" || failed=1
+  fi
+  if (( caddy_changed )); then
+    install -m 644 "$recovery_dir/vikbite.caddy" "$caddy_site" &&
+      docker exec platform-caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null || failed=1
+  fi
+  if [[ -n "$old_tag" ]]; then
+    install -m 600 "$recovery_dir/current-image-tag" "$state_file" || failed=1
+  else
+    rm -f -- "$state_file" || failed=1
+  fi
+  return "$failed"
+}
 
 cleanup() {
   local status=$?
-  if (( docker_logged_in )); then docker logout ghcr.io >/dev/null 2>&1 || true; fi
+  trap - EXIT
+  trap '' HUP INT TERM
+  set +e
+  if (( pending )); then
+    if ! rollback; then
+      echo "Rollback incomplete. Check the service and recovery files in $recovery_dir." >&2
+      recovery_dir=''
+    fi
+  fi
+  if [[ -n "$recovery_dir" ]]; then rm -rf -- "$recovery_dir"; fi
   rm -rf -- "$tmp_dir"
   exit "$status"
 }
 trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+export DOCKER_CONFIG="$tmp_dir/docker"
+mkdir "$DOCKER_CONFIG"
 
 install -d -o root -g root -m 750 "$app_dir" "$app_dir/.deploy"
 install -d -o 1000 -g 1000 -m 750 "$app_dir/data"
@@ -75,8 +146,12 @@ if not isinstance(compose, str) or 'ghcr.io/vitprog/vitprog.github.io:${IMAGE_TA
 if '/opt/apps/vikbite/data:/data' not in compose:
     raise SystemExit('Compose must keep the production data directory mounted.')
 
+def dotenv_value(value):
+    # Compose expands variables in double quotes, including in service env_file.
+    return '"' + value.replace('\\', '\\\\').replace('"', '\\"').replace('$', '$$') + '"'
+
 pathlib.Path(env_path).write_text(
-    ''.join(f'{key}={value}\n' for key, value in environment.items()), encoding='utf-8'
+    ''.join(f'{key}={dotenv_value(value)}\n' for key, value in environment.items()), encoding='utf-8'
 )
 pathlib.Path(env_path).chmod(0o600)
 pathlib.Path(compose_path).write_text(compose, encoding='utf-8')
@@ -92,61 +167,89 @@ pathlib.Path(os.environ['TMP_GHCR_USER']).chmod(0o600)
 pathlib.Path(os.environ['TMP_GHCR_TOKEN']).chmod(0o600)
 PY
 
-if [[ -f "$env_file" ]]; then had_env=1; cp -p "$env_file" "$tmp_dir/.env.previous"; fi
-if [[ -f "$compose_file" ]]; then had_compose=1; cp -p "$compose_file" "$tmp_dir/compose.yml.previous"; fi
-if [[ -f "$state_file" ]]; then old_tag="$(cat "$state_file")"; fi
-
-install -o root -g root -m 600 "$tmp_dir/.env.new" "$env_file"
-install -o root -g root -m 644 "$tmp_dir/compose.yml.new" "$compose_file"
+recovery_dir="$(mktemp -d "$app_dir/.deploy/recovery.XXXXXX")"
+if [[ -f "$env_file" ]]; then had_env=1; cp -p "$env_file" "$recovery_dir/.env"; fi
+if [[ -f "$compose_file" ]]; then had_compose=1; cp -p "$compose_file" "$recovery_dir/compose.yml"; fi
+cp -p "$caddy_site" "$recovery_dir/vikbite.caddy"
+if [[ -f "$state_file" ]]; then
+  old_tag="$(cat "$state_file")"
+  if [[ ! "$old_tag" =~ ^sha-[0-9a-f]{40}$ ]] || (( ! had_env || ! had_compose )); then
+    echo 'Incomplete previous release. Check the deployment state before continuing.' >&2
+    exit 1
+  fi
+  cp -p "$state_file" "$recovery_dir/current-image-tag"
+else
+  existing="$(docker ps -aq --filter label=com.docker.compose.project=vikbite --filter label=com.docker.compose.service=web)"
+  if [[ -n "$existing" ]]; then
+    echo 'Existing web container has no recorded release tag.' >&2
+    exit 1
+  fi
+fi
 
 docker login ghcr.io --username "$(cat "$tmp_dir/ghcr-user")" --password-stdin \
   < "$tmp_dir/ghcr-token" >/dev/null
-docker_logged_in=1
-compose=(docker compose --project-name vikbite --file "$compose_file")
-IMAGE_TAG="sha-$commit_sha" "${compose[@]}" pull web
-IMAGE_TAG="sha-$commit_sha" "${compose[@]}" up -d --force-recreate web
+docker pull "ghcr.io/vitprog/vitprog.github.io:$new_tag"
 
-healthy=0
-for _ in $(seq 1 60); do
-  container_id="$(IMAGE_TAG="sha-$commit_sha" "${compose[@]}" ps -q web)"
-  if [[ -n "$container_id" ]]; then
-    health="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$container_id" 2>/dev/null || true)"
-    if [[ "$health" == 'healthy' ]]; then
-      if docker exec "$container_id" node -e 'Promise.all(["/", "/ru/", "/es/"].map(path => fetch(`http://127.0.0.1:4321${path}`).then(response => { if (!response.ok) throw new Error(path) }))).then(() => process.exit(0)).catch(() => process.exit(1))' >/dev/null 2>&1; then
-        healthy=1
-      fi
-      break
-    fi
-    if [[ "$health" == 'unhealthy' || "$health" == 'exited' || "$health" == 'dead' ]]; then break; fi
-  fi
-  sleep 2
-done
+backup_dir="$app_dir/.deploy/backups"
+install -d -o root -g root -m 700 "$backup_dir"
+python3 - "$app_dir/data/vikbite.sqlite" "$backup_dir" "$old_tag" <<'PY'
+from contextlib import closing
+from datetime import datetime, timezone
+from pathlib import Path
+import sqlite3
+import sys
+import tempfile
+import time
 
-rollback_app() {
-  if (( had_env )); then
-    install -o root -g root -m 600 "$tmp_dir/.env.previous" "$env_file"
-  else
-    rm -f -- "$env_file"
-  fi
-  if (( had_compose )); then
-    install -o root -g root -m 644 "$tmp_dir/compose.yml.previous" "$compose_file"
-  else
-    rm -f -- "$compose_file"
-  fi
-  if [[ -n "$old_tag" ]]; then
-    IMAGE_TAG="$old_tag" "${compose[@]}" up -d --force-recreate web || true
-  else
-    "${compose[@]}" down || true
-  fi
-}
+source, directory, old_tag = sys.argv[1:]
+db = Path(source)
+if any(Path(source + suffix).is_symlink() for suffix in ('', '-wal', '-shm', '-journal')):
+    raise SystemExit('Refusing to back up symlinked SQLite files.')
+if not db.exists() and not old_tag:
+    sys.exit(0)
+if not db.is_file() or not db.stat().st_size:
+    raise SystemExit('Missing or empty production database.')
 
-if (( ! healthy )); then
-  rollback_app
-  echo 'New Vikbite container did not become healthy; previous configuration was restored.' >&2
+stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+deadline = time.monotonic() + 120
+
+def check_deadline(status, remaining, total):
+    if time.monotonic() > deadline:
+        raise SystemExit('SQLite backup timed out.')
+
+with tempfile.TemporaryDirectory(dir=directory) as work:
+    snapshot = Path(work) / 'snapshot.sqlite'
+    with closing(sqlite3.connect(db.as_uri() + '?mode=ro', uri=True)) as live, \
+            closing(sqlite3.connect(snapshot)) as backup:
+        live.backup(backup, pages=512, progress=check_deadline)
+        if backup.execute('PRAGMA integrity_check').fetchall() != [('ok',)]:
+            raise SystemExit('SQLite backup integrity check failed.')
+    snapshot.chmod(0o600)
+    destination = Path(directory) / f'{stamp}-{old_tag or "initial"}-{Path(work).name}.sqlite'
+    snapshot.rename(destination)
+    print(f'Saved SQLite backup to {destination}')
+PY
+
+pending=1
+install -o root -g root -m 600 "$tmp_dir/.env.new" "$env_file"
+install -o root -g root -m 644 "$tmp_dir/compose.yml.new" "$compose_file"
+IMAGE_TAG="$new_tag" "${compose[@]}" config --quiet
+app_changed=1
+IMAGE_TAG="$new_tag" "${compose[@]}" up -d --force-recreate web
+container_id="$(IMAGE_TAG="$new_tag" "${compose[@]}" ps -q web)"
+docker inspect --format '{{json .Config.Env}}' "$container_id" | python3 -c '
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as payload:
+    expected = json.load(payload)["environment"]
+actual = dict(item.split("=", 1) for item in json.load(sys.stdin))
+if any(actual.get(key) != value for key, value in expected.items()):
+    raise SystemExit("Container environment differs from the deployment payload.")
+' "$payload"
+if ! wait_healthy "$new_tag"; then
+  echo 'New Vikbite container failed health or locale checks.' >&2
   exit 1
 fi
 
-cp -p "$caddy_site" "$tmp_dir/vikbite.caddy.previous"
 cat > "$tmp_dir/vikbite.caddy.new" <<'CADDY'
 www.vikbite.eu {
 	redir https://vikbite.eu{uri} permanent
@@ -157,17 +260,12 @@ vikbite.eu {
 	reverse_proxy vikbite-web:4321
 }
 CADDY
+caddy_changed=1
 install -o root -g root -m 644 "$tmp_dir/vikbite.caddy.new" "$caddy_site"
-if ! docker exec platform-caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null \
-  || ! docker exec platform-caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null; then
-  install -o root -g root -m 644 "$tmp_dir/vikbite.caddy.previous" "$caddy_site"
-  docker exec platform-caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1 || true
-  rollback_app
-  echo 'Caddy could not switch to Nuxt; previous site configuration was restored.' >&2
-  exit 1
-fi
+docker exec platform-caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
+docker exec platform-caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
 
-printf '%s\n' "sha-$commit_sha" > "$state_file"
-chmod 600 "$state_file"
+printf '%s\n' "$new_tag" > "$recovery_dir/new-tag"
+mv -f -- "$recovery_dir/new-tag" "$state_file"
+pending=0
 printf 'Deployed Vikbite Nuxt image sha-%s and updated production configuration.\n' "$commit_sha"
-
