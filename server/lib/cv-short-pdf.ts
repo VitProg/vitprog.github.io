@@ -282,7 +282,26 @@ export function getShortCvPdf(locale: Locale): Promise<Buffer> {
     for (const ratios of ratioSteps) {
       const output = await render(cv, ratios);
       if (output.pages <= 2) {
-        return output.bytes;
+        let fittedRatios = ratios;
+        let fittedBytes = output.bytes;
+        // Fill remaining space in experience order, keeping the newer roles first.
+        for (let company = 0; company < fittedRatios.length; company++) {
+          for (
+            let percent = Math.round(fittedRatios[company]! * 100) + 5;
+            percent <= 100;
+            percent += 5
+          ) {
+            const candidate: [number, number, number] = [...fittedRatios];
+            candidate[company] = percent / 100;
+            const expanded = await render(cv, candidate);
+            if (expanded.pages > 2) {
+              break;
+            }
+            fittedRatios = candidate;
+            fittedBytes = expanded.bytes;
+          }
+        }
+        return fittedBytes;
       }
     }
     throw new Error(
