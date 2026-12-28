@@ -33,7 +33,7 @@ async function upload(file: File) {
     <p v-if="uploading" role="status">Uploading…</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <template v-if="assetId">
-      <img :src="`/cv-assets/${assetId}`" :alt="label" width="120" height="80" />
+      <ImageLightbox :src="`/cv-assets/${assetId}`" :alt="label" width="120" height="80" />
       <button type="button" @click="assetId = ''">Remove image</button>
     </template>
   </div>

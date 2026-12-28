@@ -213,7 +213,7 @@ function projectLinkLabel(link: { label: string; url: string }) {
         </div>
       </section>
 
-      <div class="details">
+      <div class="details education-languages">
         <section v-if="cv.education.length" id="education" class="detail-card reveal">
           <h2>{{ labels.education }}</h2>
           <article v-for="item in cv.education" :key="item.id" class="detail-entry">
@@ -226,22 +226,22 @@ function projectLinkLabel(link: { label: string; url: string }) {
           </article>
         </section>
 
-        <section v-if="cv.certifications.length" id="certifications" class="detail-card reveal">
-          <h2>{{ labels.certifications }}</h2>
+        <section v-if="cv.languages.length" id="languages" class="detail-card reveal">
+          <h2>{{ labels.languages }}</h2>
+          <ul class="plain-list">
+            <li v-for="item in cv.languages" :key="item.id">
+              <strong>{{ item.name }}</strong><span v-if="item.proficiency">
+                — {{ item.proficiency }}</span
+              >
+            </li>
+          </ul>
+        </section>
+      </div>
+
+      <section v-if="cv.certifications.length" id="certifications" class="detail-card reveal">
+        <h2>{{ labels.certifications }}</h2>
+        <div class="certificate-grid">
           <article v-for="item in cv.certifications" :key="item.id" class="detail-entry">
-            <a
-              v-if="item.imageAssetId"
-              :href="`/cv-assets/${item.imageAssetId}`"
-              target="_blank"
-              rel="noopener noreferrer"
-              ><img
-                class="certificate-image"
-                :src="`/cv-assets/${item.imageAssetId}`"
-                :alt="item.name"
-                width="240"
-                height="160"
-                loading="lazy"
-            /></a>
             <h3>{{ item.name }}</h3>
             <p v-if="item.provider">{{ item.provider }}</p>
             <p class="job-meta">
@@ -262,20 +262,19 @@ function projectLinkLabel(link: { label: string; url: string }) {
               }}
               ↗
             </a>
+            <div v-if="item.imageAssetId" class="certificate-preview">
+              <ImageLightbox
+                :src="`/cv-assets/${item.imageAssetId}`"
+                :alt="item.name"
+                variant="certificate"
+                :caption="item.provider"
+                width="160"
+                height="110"
+              />
+            </div>
           </article>
-        </section>
-
-        <section v-if="cv.languages.length" id="languages" class="detail-card reveal">
-          <h2>{{ labels.languages }}</h2>
-          <ul class="plain-list">
-            <li v-for="item in cv.languages" :key="item.id">
-              <strong>{{ item.name }}</strong><span v-if="item.proficiency">
-                — {{ item.proficiency }}</span
-              >
-            </li>
-          </ul>
-        </section>
-      </div>
+        </div>
+      </section>
 
       <section
         v-if="cv.skillGroups.length || cv.topSkills.length"
@@ -323,10 +322,44 @@ function projectLinkLabel(link: { label: string; url: string }) {
 </template>
 
 <style scoped>
-.certificate-image {
-  width: min(100%, 240px);
-  height: 160px;
-  object-fit: contain;
+.education-languages {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+#certifications {
+  margin-bottom: 48px;
+}
+
+.education-languages > section {
+  grid-column: auto;
+}
+
+.certificate-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.certificate-grid .detail-entry {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.certificate-preview {
+  width: 160px;
+  max-width: 100%;
+  margin-top: 14px;
+}
+
+@media (width <= 650px) {
+  .education-languages,
+  .certificate-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .company-heading {

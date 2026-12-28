@@ -5,24 +5,22 @@ defineProps<{ items?: CvExperienceMaterial[] }>();
 <template>
   <ul v-if="items?.length" class="experience-materials">
     <li v-for="item in items" :key="item.id">
-      <component
-        :is="item.url || item.assetId ? 'a' : 'div'"
-        :href="item.url || (item.assetId ? `/cv-assets/${item.assetId}` : undefined)"
-        :target="item.url || item.assetId ? '_blank' : undefined"
-        rel="noopener noreferrer"
-        class="experience-material"
-      >
-        <img
+      <div class="experience-material">
+        <ImageLightbox
           v-if="item.assetId"
+          variant="material"
           :src="`/cv-assets/${item.assetId}`"
           :alt="item.title"
+          :caption="item.caption"
           width="240"
           height="140"
-          loading="lazy"
         />
-        <strong>{{ item.title }}</strong>
+        <a v-if="item.url" :href="item.url" target="_blank" rel="noopener noreferrer"
+          ><strong>{{ item.title }}</strong> ↗</a
+        >
+        <strong v-else>{{ item.title }}</strong>
         <span v-if="item.caption">{{ item.caption }}</span>
-      </component>
+      </div>
     </li>
   </ul>
 </template>
@@ -51,13 +49,6 @@ defineProps<{ items?: CvExperienceMaterial[] }>();
   border: 1px solid var(--line);
   border-radius: 12px;
   text-decoration: none;
-}
-
-.experience-material img {
-  width: 100%;
-  height: 140px;
-  object-fit: cover;
-  border-radius: 6px;
 }
 
 .experience-material span {

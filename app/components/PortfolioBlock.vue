@@ -12,13 +12,15 @@ const assetUrl = (id: string) =>
       <h1>{{ block.title }}</h1>
       <p class="portfolio-summary">{{ block.summary }}</p>
     </div>
-    <img
+    <ImageLightbox
       v-if="block.assetId"
+      variant="portfolio"
       class="portfolio-hero-image"
       :src="assetUrl(block.assetId)"
       :alt="block.alt || ''"
       width="1440"
       height="960"
+      loading="eager"
       fetchpriority="high"
     />
   </section>
@@ -30,7 +32,9 @@ const assetUrl = (id: string) =>
     <h2 v-if="block.heading">{{ block.heading }}</h2>
     <div class="portfolio-gallery">
       <figure v-for="(image, index) in block.images" :key="`${image.assetId}-${index}`">
-        <img
+        <ImageLightbox
+          variant="portfolio"
+          :caption="image.caption"
           :src="assetUrl(image.assetId)"
           :alt="image.alt"
           width="1440"
